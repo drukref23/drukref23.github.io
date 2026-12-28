@@ -1,4 +1,4 @@
-/* AutoCAD drawings, the way back: a finished DXF is written as DWG, by dwg/acadts.js (acad-ts 3.11.0 with small repairs).
+/* AutoCAD drawings, the way back: a finished DXF is written as DWG, by acadts.js (acad-ts 3.11.0 with small repairs).
    In the page this file runs as a Web Worker, one for each drawing. */
 globalThis.D23DwgOut = (() => {
   /** Puts right what the reader of acad-ts gets wrong, and leaves out what its writer gets wrong. */
@@ -63,8 +63,8 @@ if (typeof importScripts === 'function') {
   onmessage = async ({ data: u }) => {
     let loaded = false;
     try {
-      importScripts('lock.js', 'dxf.js', 'dwg/dwgdxf.js', 'dwg/acadts.js');
-      const r = await fetch('dwg/dwgdxf_bg.wasm'); if (!r.ok) throw new Error('not found');
+      importScripts('lock.js', 'dxf.js', 'dwgdxf.js', 'acadts.js');
+      const r = await fetch('dwgdxf_bg.wasm'); if (!r.ok) throw new Error('not found');
       await DwgDxf.init({ module_or_path: await r.arrayBuffer() }); loaded = true; D23Lock();
       const dwg = D23DwgOut.write(u), bad = D23DwgOut.check(u, DwgDxf.convertDwgToDxf(dwg)); if (bad) throw new Error('not the same: ' + bad);
       postMessage({ dwg }, [dwg.buffer]);

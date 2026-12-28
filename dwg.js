@@ -1,5 +1,5 @@
 /* AutoCAD drawings (DWG). Step 1 of 3: the drawing is turned into DXF here, step 2 is the normal DXF conversion in dxf.js, step 3 writes a DWG again in dwgout.js.
-   The reading is done by dwg/dwgdxf.js (dwgdxf 2.1.1, built on acadrust). In the page this file runs as a Web Worker, one for
+   The reading is done by dwgdxf.js (dwgdxf 2.1.1, built on acadrust). In the page this file runs as a Web Worker, one for
    each drawing, so a drawing that crashes the reader cannot disturb the next one. Tests load it directly. */
 globalThis.D23Dwg = (() => {
   const low = (u, a, b) => { let s = ''; for (; a < b; a++) s += String.fromCharCode(u[a]); return s.trim(); };
@@ -42,8 +42,8 @@ if (typeof importScripts === 'function') {
   onmessage = async ({ data: u }) => {
     let loaded = false;
     try {
-      importScripts('lock.js', 'dxf.js', 'dwg/dwgdxf.js');
-      const r = await fetch('dwg/dwgdxf_bg.wasm'); if (!r.ok) throw new Error('not found');
+      importScripts('lock.js', 'dxf.js', 'dwgdxf.js');
+      const r = await fetch('dwgdxf_bg.wasm'); if (!r.ok) throw new Error('not found');
       await DwgDxf.init({ module_or_path: await r.arrayBuffer() }); loaded = true; D23Lock();
       const dxf = D23Dwg.tidy(DwgDxf.convertDwgToDxf(u)); postMessage({ dxf }, [dxf.buffer]);
     } catch (e) { postMessage({ error: String(e?.message ?? e), loaded }); }

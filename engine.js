@@ -1,4 +1,4 @@
-/* Thin layer over GDAL (gdal/gdal3WebAssembly.js, from gdal3.js 2.8.1) for GeoDatabase, GeoPackage and raster files.
+/* Thin layer over GDAL (gdal3WebAssembly.js, from gdal3.js 2.8.1) for GeoDatabase, GeoPackage and raster files.
    In the page it runs as a Web Worker, so the page stays usable. Tests load it directly.
    It only runs GDAL commands: the DrukRef rules and checks are in gis.js. */
 globalThis.D23Engine = async ({ CModule, wasm, data, gsb }) => {
@@ -81,10 +81,10 @@ globalThis.D23Engine = async ({ CModule, wasm, data, gsb }) => {
 
 if (typeof importScripts === 'function') {
   let engine = null;
-  const SIZE = { 'gdal/gdal3WebAssembly.wasm': 28219835, 'gdal/gdal-data.bin': 11595145 }, ALL = Object.values(SIZE).reduce((a, b) => a + b);
+  const SIZE = { 'gdal3WebAssembly.wasm': 28219835, 'gdal-data.bin': 11595145 }, ALL = Object.values(SIZE).reduce((a, b) => a + b);
   let got = 0;
   async function get(url) {
-    const u = new Uint8Array(SIZE[url]), parts = url === 'gdal/gdal3WebAssembly.wasm' ? ['gdal/gdal3WebAssembly.part1.bin', 'gdal/gdal3WebAssembly.part2.bin'] : [url]; let at = 0;
+    const u = new Uint8Array(SIZE[url]), parts = url === 'gdal3WebAssembly.wasm' ? ['gdal3WebAssembly.part1.bin', 'gdal3WebAssembly.part2.bin'] : [url]; let at = 0;
     for (const p of parts) { const r = await fetch(p); if (!r.ok) throw new Error('The map engine could not be downloaded.'); const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; u.set(value, at); at += value.length; got += value.length; postMessage({ progress: got / ALL }); } }
     if (at !== u.length) throw new Error('The map engine did not download fully.');
     return u;
@@ -93,7 +93,7 @@ if (typeof importScripts === 'function') {
     try {
       let r;
       if (op === 'init') {
-        importScripts('lock.js', 'gdal/gdal3WebAssembly.js');
+        importScripts('lock.js', 'gdal3WebAssembly.js');
         const [wasm, data] = await Promise.all(Object.keys(SIZE).map(get));
         engine = await D23Engine({ CModule, wasm, data: data.buffer, gsb: args[0] }); D23Lock();
       } else r = engine[op](...args);
