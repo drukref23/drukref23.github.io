@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DrukRef23 Converter</title>
+<meta name="description" content="A coordinate conversion tool for Bhutan survey data. Add LISCAD project files (.see), LISCAD or e-Sakor XML, shapefiles, GeoDatabases, GeoPackages, AutoCAD DWG and DXF drawings, rasters or CSV points in DrukRef03, a dzongkhag grid, WGS 84, UTM or another projection, and download them in DrukRef23 / BNG2023, or convert a single point. Each file type has its own tab. It shows a drawing of the converted data with a report of what changed. Also known as a datum transformation tool or NTv2 grid converter.">
+<style>
+/* Navy, northern lights and lime. The background is drawn here. Fonts are the ones on the computer: the page loads nothing from other websites. */
+:root{color-scheme:dark!important;--x1:#0d142059;--x2:#252e41;--x3:#3b4636;--bg:#1d2434;--dbg:#232b3d;--panel:#2c364b;--ink:#fff;--mute:#fff;--line:#46536c;--red:#ffa0a8;--ok:#8be0a6;--gold:#d6df2e;--sf:#d6df2e;--top:#fff;--glow:#0d1a22b0;--sky:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20560%22%20preserveAspectRatio%3D%22xMidYMin%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2315262f%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%231c3a44%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23232b3d%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22e%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23232b3d%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23232b3d%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22b%22%20x%3D%22-20%25%22%20y%3D%22-60%25%22%20width%3D%22140%25%22%20height%3D%22220%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%2234%22%2F%3E%3C%2Ffilter%3E%3Cfilter%20id%3D%22c%22%20x%3D%22-20%25%22%20y%3D%22-60%25%22%20width%3D%22140%25%22%20height%3D%22220%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%2214%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23s)%22%20d%3D%22M0%200h1600v560H0z%22%2F%3E%3Cg%20filter%3D%22url(%23b)%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke%3D%22%232f9c6e%22%20stroke-width%3D%22110%22%20opacity%3D%22.6%22%20d%3D%22M-60%20250C220%2060%20420%20230%20700%20120S1180%2020%201680%20190%22%2F%3E%3Cpath%20stroke%3D%22%236fbf4a%22%20stroke-width%3D%2246%22%20opacity%3D%22.42%22%20d%3D%22M80%20200C360%2090%20560%20210%20820%20110S1260%2060%201560%20120%22%2F%3E%3Cpath%20stroke%3D%22%231f7f86%22%20stroke-width%3D%2280%22%20opacity%3D%22.5%22%20d%3D%22M300%2040C600%2010%20900%2090%201500%2010%22%2F%3E%3C%2Fg%3E%3Cg%20filter%3D%22url(%23c)%22%20fill%3D%22none%22%3E%3Cpath%20stroke%3D%22%23a6dc6a%22%20stroke-width%3D%229%22%20opacity%3D%22.34%22%20d%3D%22M120%20215C380%20105%20580%20215%20830%20122S1260%2072%201540%20130%22%2F%3E%3C%2Fg%3E%3Cpath%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.55%22%20d%3D%22M0%20230h.01M463%2053h.01M1167%20133h.01M527%20188h.01M1208%20136h.01M1095%20159h.01M1307%2061h.01M599%20177h.01M1117%2013h.01M1094%20117h.01M1476%20202h.01M197%20128h.01M1477%20172h.01M1030%20144h.01M1459%20227h.01M596%2084h.01M1339%2083h.01M244%2074h.01M686%2074h.01M1500%20139h.01M1167%20219h.01M94%2068h.01M897%20127h.01M674%2048h.01M1454%2014h.01M585%2086h.01M1063%20231h.01M824%2041h.01M649%2071h.01M583%20106h.01M532%20133h.01M982%2058h.01M1450%20114h.01M1381%20159h.01M1015%20129h.01M808%20172h.01M1503%2099h.01M1133%2063h.01M939%2088h.01M529%2098h.01M1272%20219h.01M178%20205h.01M124%20102h.01M246%2019h.01M1594%2055h.01M1012%2036h.01M731%20148h.01M220%20230h.01M1415%20223h.01M1416%20227h.01M1218%2069h.01M17%2062h.01M122%200h.01M987%2058h.01M1186%20122h.01M1100%2060h.01M1411%2059h.01M598%20224h.01M189%20122h.01M5%20228h.01M1019%20231h.01M34%20225h.01M301%20242h.01M904%20170h.01M426%2056h.01M334%20141h.01M84%20192h.01M1121%20179h.01M797%208h.01M176%20230h.01%22%2F%3E%3Cpath%20fill%3D%22%231f4048%22%20d%3D%22M0%20400L110%20330%20190%20372%20330%20268%20430%20340%20540%20300%20660%20376%20800%20318%20930%20372%201060%20262%201170%20330%201290%20226%201400%20320%201500%20282%201600%20350V560H0z%22%2F%3E%3Cpath%20fill%3D%22%23a9cdc4%22%20opacity%3D%22.3%22%20d%3D%22M330%20268L372%20299%20350%20312%20332%20300%20306%20322%20292%20298zM1060%20262L1096%20285%201078%20300%201056%20288%201034%20312%201022%20292zM1290%20226L1336%20266%201312%20282%201292%20262%201262%20294%201246%20262zM1500%20282L1530%20303%201506%20308%201482%20312%201474%20290z%22%2F%3E%3Cpath%20fill%3D%22%23182a36%22%20d%3D%22M0%20452L130%20398%20260%20436%20390%20376%20520%20440%20700%20404%20860%20450%201010%20392%201130%20436%201280%20352%201420%20420%201600%20372V560H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23e)%22%20d%3D%22M0%20400h1600v160H0z%22%2F%3E%3C%2Fsvg%3E")}
+:root[data-look=light]{color-scheme:light!important;--bg:#fff;--dbg:#eef4f0;--panel:#fff;--ink:#1c2a33;--mute:#4d5e68;--line:#c3d2cb;--red:#a92735;--ok:#17713f;--sf:#5a6500;--top:#14303a;--glow:#ffffffb0;--x1:#2f5a4a24;--x2:#fafbe6;--x3:#eef2a6;--sky:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201600%20560%22%20preserveAspectRatio%3D%22xMidYMin%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22ds%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23a5d6e6%22%2F%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23d3ece9%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23eef4f0%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22de%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23eef4f0%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23eef4f0%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22db%22%20x%3D%22-20%25%22%20y%3D%22-60%25%22%20width%3D%22140%25%22%20height%3D%22220%25%22%3E%3CfeGaussianBlur%20stdDeviation%3D%2226%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23ds)%22%20d%3D%22M0%200h1600v560H0z%22%2F%3E%3Ccircle%20cx%3D%221290%22%20cy%3D%22170%22%20r%3D%22120%22%20fill%3D%22%23f6f7b0%22%20filter%3D%22url(%23db)%22%20opacity%3D%22.9%22%2F%3E%3Ccircle%20cx%3D%221290%22%20cy%3D%22170%22%20r%3D%2234%22%20fill%3D%22%23fdfbd2%22%2F%3E%3Cg%20filter%3D%22url(%23db)%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20stroke-width%3D%2252%22%20opacity%3D%22.75%22%20d%3D%22M60%20210C300%20150%20460%20220%20700%20170%22%2F%3E%3Cpath%20stroke-width%3D%2240%22%20opacity%3D%22.6%22%20d%3D%22M820%2090C1000%2060%201120%20110%201420%2070%22%2F%3E%3Cpath%20stroke-width%3D%2230%22%20opacity%3D%22.6%22%20d%3D%22M260%2060C420%2040%20520%2070%20660%2050%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23a3cbbd%22%20d%3D%22M0%20400L110%20330%20190%20372%20330%20268%20430%20340%20540%20300%20660%20376%20800%20318%20930%20372%201060%20262%201170%20330%201290%20226%201400%20320%201500%20282%201600%20350V560H0z%22%2F%3E%3Cpath%20fill%3D%22%23fff%22%20opacity%3D%22.85%22%20d%3D%22M330%20268L372%20299%20350%20312%20332%20300%20306%20322%20292%20298zM1060%20262L1096%20285%201078%20300%201056%20288%201034%20312%201022%20292zM1290%20226L1336%20266%201312%20282%201292%20262%201262%20294%201246%20262zM1500%20282L1530%20303%201506%20308%201482%20312%201474%20290z%22%2F%3E%3Cpath%20fill%3D%22%237fae98%22%20d%3D%22M0%20452L130%20398%20260%20436%20390%20376%20520%20440%20700%20404%20860%20450%201010%20392%201130%20436%201280%20352%201420%20420%201600%20372V560H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23de)%22%20d%3D%22M0%20400h1600v160H0z%22%2F%3E%3C%2Fsvg%3E")}
+.look{display:inline-grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;flex:none}.look svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}:root:not([data-look=light]) .moon,:root[data-look=light] .sun{display:none}:root[data-look=light] .head img:first-child{background:#14303a;border-radius:50%;box-shadow:0 0 0 4px #14303a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--dbg) var(--sky) 50% 0/max(1600px,100%) auto no-repeat;color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Poppins,'Century Gothic','Segoe UI',system-ui,sans-serif;font-weight:700;line-height:1.2;margin:0}
+h2{font-size:22px}h3{font-size:18px}
+p{margin:0}:root:not([data-look=light]) a{color:#fff}
+button,input,textarea,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}button:hover:not(:disabled){border-color:var(--sf)}
+button.pri{background:var(--gold);border-color:var(--gold);color:#1c2230;font-weight:700}button.pri:hover:not(:disabled){background:#e6ee55}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,textarea,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+:is(button,input,textarea,select,.drop):focus-visible,.drop:focus-within{outline:3px solid var(--sf);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.top{color:var(--top);padding:28px max(4vw,16px) 0;max-width:1320px;margin:0 auto;text-shadow:0 1px 6px var(--glow)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.head h1{flex:1;text-align:center;margin:0}
+.head img{width:clamp(56px,8vw,96px);height:auto}
+.top h1{font-size:clamp(27px,4vw,46px)}
+.top p{margin:10px auto 16px;text-align:center;text-wrap:balance}
+.under{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:inherit;font-weight:600;padding:0 14px}
+.tabs button[aria-selected=true]{border-color:var(--sf);color:var(--sf)}
+.kinds{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:20px}
+.kinds button{display:inline-flex;align-items:center;gap:8px;padding:0 16px;background:var(--panel);font-weight:600}
+.kinds svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.kinds .dot{fill:currentColor;stroke:none}
+.kinds button[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:#1c2230}
+main{padding:24px max(4vw,16px) 56px;max-width:1320px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);gap:24px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px var(--x1);padding:20px;display:grid;gap:14px}
+.drop{position:relative;border:2px dashed var(--sf);border-radius:12px;padding:26px 16px;text-align:center;background:var(--x2)}
+.drop.over{background:var(--x3)}
+.drop b{display:block;font-size:18px}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.small{font-size:14px;color:var(--mute)}
+ul{margin:0;padding-inline-start:20px}li{margin:4px 0}
+.bad{color:var(--red)}.good{color:var(--ok)}
+#work:not([hidden]){display:grid;justify-items:center;gap:14px;padding:48px 16px;text-align:center}#workt{overflow-wrap:anywhere}#results.working>:not(#work){display:none!important}#results.working{background:radial-gradient(circle at 50% 38%,#f1faf6,#cfe6dd 55%,#a3cabd);border-color:#94bdaf}#results.working :is(#workh,#workt){color:#1c2230}
+ .survey{position:relative;overflow:hidden;margin-top:-20px;width:min(460px,100%);aspect-ratio:410/242}.survey div{position:absolute;inset:0;will-change:transform,opacity}.survey.rtk>div{animation-delay:-8.8s!important}.survey svg{display:block;width:100%;height:100%;overflow:visible}
+ @keyframes fade{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){.survey div{animation:none!important}.survey{animation:fade 2.4s ease-in-out infinite}}
+ .plot{width:100%;height:min(48vh,440px);display:block;border:1px solid var(--line);border-radius:8px;background:#fff}
+.pic{width:100%;max-height:min(48vh,440px);object-fit:contain;display:block;border:1px solid var(--line);border-radius:8px;background:#fff}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#list:not([hidden]){display:grid;gap:26px}.item{border-top:1px solid var(--line);padding-top:18px;display:grid;gap:14px}
+.item:first-child{border:0;padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);font-size:15px}
+th{font-weight:500;color:var(--mute)}
+.name{overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.big{font-size:clamp(22px,3vw,30px);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
+details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;min-height:32px;font-weight:500}
+.item:has(.ask){order:-1;border:0;padding-top:0}
+.ask{border:2px solid var(--sf);border-radius:12px;padding:16px;margin:0;display:grid;gap:12px}
+.ask legend{padding:0 6px;font-weight:600}
+.opts{display:grid;grid-auto-rows:max-content;gap:4px;max-height:300px;overflow-y:auto}
+.ask label{display:flex;gap:10px;align-items:center;min-height:44px;margin:0;font-size:16px;color:var(--ink);cursor:pointer}
+.ask input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--sf)}
+.opts span span{display:block}
+.help{max-width:76ch;gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){th,td{font-size:13px;padding-inline-end:8px}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>
+  /** Dark or light: the choice is kept in this browser. Dark unless the person chose light. */
+  { const root = document.documentElement; let v; try { v = document.cookie.match(/(?:^|; )look=(\w+)/)?.[1]; } catch { } try { v ||= localStorage.getItem('look'); } catch { } if (v === 'light') root.dataset.look = v; }
+</script>
+</head><body>
+<header class="top">
+  <div class="head"><img src="logo.png" alt="National Land Commission logo" width="96" height="96"><h1>DrukRef23 Converter</h1><img src="thromde.png" alt="Thimphu Thromde logo" width="96" height="96"></div>
+  <p>Converts survey and map data from any projection to DrukRef23&nbsp;/&nbsp;BNG2023.</p>
+  <div class="under"><nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="t-files" aria-controls="v-files" aria-selected="true">Files</button>
+    <button role="tab" id="t-point" aria-controls="v-point" aria-selected="false">One point</button>
+    <button role="tab" id="t-help" aria-controls="v-help" aria-selected="false">Help</button>
+  </nav><button type="button" class="look" id="look"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg></button></div>
+</header>
+<main>
+  <section id="v-files" role="tabpanel" aria-labelledby="t-files">
+    <div class="kinds" role="tablist" aria-label="File type" id="kinds"></div>
+    <div class="grid" id="panel" role="tabpanel">
+      <div class="card">
+        <h2 id="kh">Add your files</h2>
+        <div><label for="from">Your data is in</label><select id="from"></select></div>
+        <div id="codebox" hidden><label for="code">EPSG code, or the text of a .prj file</label><textarea id="code" rows="2" placeholder="e.g. 24345"></textarea></div>
+        <div id="viabox"><label for="via">WGS 84 data came from</label><select id="via"><option value="now">GPS, Google Earth or satellite</option><option value="dr03">DrukRef03 maps</option></select></div>
+        <p id="nosave" role="status" hidden><b>You cannot download files from this page.</b> Claude allows that only for the page owner's own account. You can still check your data here. To save the result, ask the page owner for the portable version.</p>
+<div class="drop" id="drop"><b>Choose files or drop them here</b><span class="small" id="khint">Any projection, in or near Bhutan</span><input type="file" id="pick" multiple aria-label="Choose files"></div>
+        <div class="row" id="folderbox"><button id="folder" class="pri">Choose a .gdb folder</button><input type="file" id="pickdir" webkitdirectory hidden></div>
+        <p class="small" id="moved" role="status" hidden></p>
+        <div id="held" hidden><p class="name" id="chosen"></p><div class="row" style="margin-top:12px"><button class="pri" id="ok">OK, convert</button><button id="unpick">Clear</button></div></div>
+        <p id="status" role="status" aria-live="polite">Loading the shift grid…</p>
+        <ul class="small" id="klist"></ul>
+        <div id="resbox"><label for="resample">Raster pixels</label><select id="resample"><option value="near">Nearest: keeps original values</option><option value="bilinear">Bilinear: smoother</option><option value="cubic">Cubic: smoother, sharper detail</option><option value="cubicspline">Cubic spline</option><option value="lanczos">Lanczos</option></select></div>
+        <p class="small">If any point cannot be converted, the whole file is stopped and the reason is shown.</p>
+      </div>
+      <div class="card" id="results">
+        <div id="work" hidden><div class="survey" id="survey" aria-hidden="true"></div><h2 id="workh">Converting…</h2><p class="small" id="workt"></p><button id="stop">Stop</button></div>
+        <div id="empty"><h2>Your converted data will appear here</h2><p class="small" style="margin-top:8px">You will see a drawing, a before and after check, and anything to look at before you use the file.</p></div>
+        <div id="list" hidden></div>
+        <div id="actions" class="row" hidden><button class="pri" id="save">Download</button><button id="save2" hidden>Download DXF</button><button id="clear">Clear</button><span id="saved" role="status" aria-live="polite" class="small"></span></div>
+        <div id="copybox" hidden><p class="small">Claude does not let visitors from outside download files from this page. To save your result, ask the page owner for the portable version of this converter. XML and CSV results can also be copied here as text.</p><div class="row" id="copies" style="margin-top:8px"></div></div>
+      </div>
+    </div>
+  </section>
+  <section id="v-point" role="tabpanel" aria-labelledby="t-point" hidden>
+    <div class="grid">
+      <div class="card">
+        <h2>Your point</h2>
+        <div><label for="pfrom">It is in</label><select id="pfrom"></select></div>
+        <div id="pcodebox" hidden><label for="pcode">EPSG code, or the text of a .prj file</label><textarea id="pcode" rows="2" placeholder="e.g. 24345"></textarea></div>
+        <div id="pviabox" hidden><label for="pvia">WGS 84 data came from</label><select id="pvia"><option value="now">GPS, Google Earth or satellite</option><option value="dr03">DrukRef03 maps</option></select></div>
+        <div><label for="east" id="eastl">Easting (m)</label><input id="east" inputmode="decimal" placeholder="e.g. 214278.263"></div>
+        <div><label for="north" id="northl">Northing (m)</label><input id="north" inputmode="decimal" placeholder="e.g. 3042152.531"></div>
+        <p class="small">Results update as you type.</p>
+      </div>
+      <div class="card">
+        <h2>DrukRef23 / BNG2023</h2>
+        <p id="pmsg" role="status" aria-live="polite">Enter an easting and a northing.</p>
+        <div id="pout" hidden>
+          <div class="two"><div><span class="small">Easting</span><div class="big" id="oe"></div></div><div><span class="small">Northing</span><div class="big" id="on"></div></div></div>
+          <p class="small" style="margin:14px 0">Latitude and longitude: <span id="oll"></span></p><p class="small" id="pnote" style="margin:14px 0"></p>
+          <div class="row"><button class="pri" id="copy">Copy easting and northing</button><span id="copied" role="status" aria-live="polite" class="small"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="v-help" role="tabpanel" aria-labelledby="t-help" hidden>
+    <div class="card help">
+      <div><h2>Which projections it can read</h2><ul>
+        <li><b>DrukRef03:</b> the national grid, all 20 dzongkhag grids, and latitude and longitude. These use the official NTv2 grid <b>d03tod23.gsb</b> (stated accuracy about 0.1 m).</li>
+        <li><b>WGS 84:</b> latitude and longitude, UTM and Web Mercator. The official link is good to about 1 m. Say where the data came from: recent GPS positions go straight to DrukRef23, but data made from DrukRef03 maps still needs the shift grid. The two are about 1 m apart.</li>
+        <li><b>Anything else:</b> choose "Another system" and enter its EPSG code or .prj text. Old datums, such as Kalianpur (Indian Everest), can be 20 m or more out. Do not use them for cadastral work without checking.</li></ul></div>
+      <div><h2>Automatic or your own choice</h2><ul>
+        <li>"Automatic" uses the system named in the file. A GeoDatabase or GeoPackage can have a different one in each layer.</li>
+        <li>CSV, text, DWG and DXF files do not name their projection, and some XML files, shapefiles and rasters do not either. The page then compares where each projection would put the data with a coarse map of registered land and dzongkhags. If only one answer is left, it uses it and tells you. You can press "Change the projection" if it is wrong.</li>
+        <li>If more than one answer is possible, it stops and asks you, with the most likely one first. Nothing is converted until you choose.</li>
+        <li>Detection is not a guarantee. Check the location shown, above all for data away from registered land.</li>
+        <li>For LISCAD .see and XML files, it reads the projection saved in the file.</li>
+        <li>Dzongkhag grids look alike in numbers. A wrong choice moves the data by kilometres, so check the location shown.</li></ul></div>
+      <div><h2>What changes in a file</h2><ul>
+        <li>All coordinates. In a CSV with latitude and longitude, those two columns become northing and easting.</li>
+        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li>
+        <li>Heights, codes, groups and attribute records stay as they were. Missing heights stay blank.</li>
+        <li>In a GeoDatabase or GeoPackage, layers already in DrukRef23 are copied unchanged and listed for you to check.</li></ul></div>
+      <div><h2>GeoDatabase, GeoPackage and raster</h2><ul>
+        <li>The first of these files, or the first use of "Another system", loads a map engine of about 40 MB. This needs a good connection and can take a minute. Your files are still not uploaded.</li>
+        <li>A GeoDatabase comes back inside a ZIP. Unzip it, then add the .gdb folder in ArcGIS or QGIS. Feature datasets and coded values are kept. Topology rules, network datasets, subtypes and attachment links are not.</li>
+        <li>Rasters come back as GeoTIFF. Use "Nearest" for land-use classes and codes. "Bilinear" or "Cubic" suit elevation and photos.</li>
+        <li>If your GIS shows an unknown coordinate system, it is older than EPSG:11341. Set it to DrukRef23 / BNG2023. The coordinates are right.</li></ul></div>
+      <div><h2>CAD drawings (DWG and DXF)</h2><ul>
+        <li>A DWG is converted in three steps: it is turned into DXF, the DXF is converted to DrukRef23, and the result is written as DWG again. You can download the DWG, the DXF, or both.</li>
+        <li>The new DWG keeps the AutoCAD version of your drawing. Drawings in the 2007 format become 2010, and those older than 2000 become 2000. The page reads each new DWG again and compares the type and position of every object with the converted drawing. If something is missing or has moved, it gives you the DXF only and says so.</li>
+        <li>In the DWG, dimensions are no longer linked to the lines they measure, block thumbnails are left out, and objects from Excel or Word may be empty. The DXF is the closest copy.</li>
+        <li>DWG files from AutoCAD R13 to the 2018 format, which newer versions still use, can be read. Two-colour gradient fills become a single colour, and hidden data from add-on programs is left out. Compare the result with your original drawing.</li>
+        <li>Layers, colours, line types, block symbols, hatches and printed sheets are kept. Coordinates change, and turned text, symbols and arcs turn slightly with the new grid.</li>
+        <li>Words are not changed. If the drawing has coordinates, areas or grid labels written as text, correct them yourself.</li>
+        <li>A block used as a symbol, or a large block used more than once or turned, moves as one piece. If its edges end up more than 5 mm off, the page tells you by how much. Above 50 mm, the file is stopped and you are asked to explode the block.</li>
+        <li>Flat regions become closed polylines with the same corners. Drawings with 3D solids, tables, multileaders or Civil 3D objects are stopped. Explode those objects, save and try again.</li>
+        <li>Drawings must be in metres. A DXF must be a normal (ASCII) one. Binary DXF and DGN cannot be read.</li></ul></div>
+      <div><h2>LISCAD project files (.see)</h2><ul>
+        <li>The .see file is converted directly. You do not need to export it to XML first, and nothing that XML leaves out is lost: codes, styles, groups, descriptions, texts and terrain models stay in the file.</li>
+        <li>The new file is already set to "Bhutan LCC", LISCAD's settings for DrukRef23 / BNG2023.</li>
+        <li>Your original is not changed. Keep it, and open the new file in LISCAD and check it before you use it.</li>
+        <li>Close the job in LISCAD before you add it here, so that the file is complete.</li>
+        <li>Files with curved lines, a background image or damaged lines are stopped, with the reason. For curves, export LISCAD XML and convert that. Only files saved by LISCAD 12 have been tested.</li></ul></div>
+      <div><h2>After downloading a LISCAD file</h2><ul>
+        <li>If it comes as a ZIP, right-click it and choose <b>Extract All</b> first. If you open the file from inside the ZIP, LISCAD says "Access denied".</li>
+        <li>After an .xml, set the projection in LISCAD to <b>DrukRef23_BNG2023</b>. The old projection label is removed so it cannot mislead.</li></ul></div>
+      <div><h2>What it cannot convert</h2><ul>
+        <li>ECW, MrSID and JPEG 2000 pictures. Save them as GeoTIFF first.</li>
+        <li>Very large files, roughly above 500 MB. Use the desktop tool for these.</li>
+        <li>Data outside Bhutan and its surroundings, or a local site grid with no known position.</li></ul></div>
+      <div><h2>Check before official use</h2><p>Compare a few points with known DrukRef23 control. UTM zone 46N coordinates look like DrukRef03, so when the page asks for the projection, do not guess. Make sure the latitude and longitude shown for your file are in the right place.</p></div>
+      <div><h2>Technical details</h2><p>To DrukRef23 / BNG2023 (EPSG:11341), by EPSG:11337 from DrukRef03 and EPSG:11227 from WGS 84.</p><p style="margin-top:8px">GeoDatabase, GeoPackage and raster files, and "Another system", use GDAL 3.8.4 and PROJ 9.3.1 through <a href="https://github.com/bugra9/gdal3.js">gdal3.js 2.8.1</a>, free software under the LGPL 2.1 licence (<a href="gdal/LICENSE.txt">licence text</a>).</p><p style="margin-top:8px">DWG files are read with <a href="https://github.com/ducflair/dwgdxf">dwgdxf 2.1.1</a>, free software under the MIT licence (<a href="dwg/LICENSE.txt">licence text</a>). It is built on <a href="https://github.com/hakanaktt/acadrust">acadrust</a>. DWG files are written with acad-ts 3.11.0 (@node-projects/acad-ts) with small repairs, also free software under the MIT licence (<a href="dwg/ACADTS-LICENSE.txt">licence text</a>).</p></div>
+    </div>
+  </section>
+</main>
+<script src="core.js"></script>
+<script src="dxf.js"></script>
+<script src="dwg.js"></script>
+<script src="see.js"></script>
+<script src="gis.js"></script>
+<script src="places.js" async id="placesjs"></script>
+<script src="grid.js" async id="gridjs"></script>
+<script>
+{
+  const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  /** Starts a worker from a blob: address, because only such a worker is held to this page's Content-Security-Policy. Its own files are still found beside the page. */
+  const work = file => {
+    if (location.protocol === 'file:') throw new Error('needs a web server');
+    const url = URL.createObjectURL(new Blob([`{ const at = ${JSON.stringify(new URL('.', document.baseURI).href)}, load = importScripts, get = fetch; importScripts = (...f) => load(...f.map(x => new URL(x, at).href)); fetch = (x, o) => get(new URL(x, at).href, o); } importScripts('${file}');`], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 60000); return w;
+  };
+  let ready = false, saver, busy = false, job = null;      // job: the conversion that is running. ends: how to end the workers it uses
+
+  // One tab per file type. re: the files that belong to it. Each tab keeps its own files, choices and results.
+  const KINDS = {
+    xml: { tab: 'LISCAD (SEE, XML)', h: 'Convert LISCAD files', hint: 'LISCAD .see files, LISCAD or e-Sakor .xml files, or a .zip of them', re: /\.see$|(?<!\.shp|\.aux)\.xml$/i, li: ['Add a .see file and you get a .see file back, already set to BNG2023. Add an .xml and you get an .xml.', 'Points, line lengths, parcel areas and label positions are converted.', 'If the file names its projection, that is used.', 'If the result comes as a ZIP, right-click it and choose Extract All first. LISCAD cannot open a file from inside a ZIP. Then check the file in LISCAD. After an .xml, also set the projection there to DrukRef23_BNG2023.'] },
+    shp: { tab: 'Shapefile', h: 'Convert shapefiles', hint: 'A .zip, or all parts of the shapefile together', re: /\.(shp\.xml|shp|shx|dbf|prj|cpg|sbn|sbx|qix|fbn|fbx|qpj|qmd)$/i, li: ['Select the .shp, .shx, .dbf and .prj together. Several shapefiles at once is fine.', 'The projection is read from the .prj. Without one, the page detects it or asks you.', 'Attributes and heights stay as they were.'] },
+    gdb: { tab: 'GeoDatabase', h: 'Convert a GeoDatabase', hint: 'A .zip of the .gdb, or drop the .gdb folder here', re: /\.gdb\/|\.(gdbtable|gdbtablx|gdbindexes|atx|spx|freelist)$/i, li: ['Choose the whole .gdb folder with the button above, not the files inside it.', 'Each layer can be in a different projection.', 'You get a .gdb inside a ZIP. Topology rules, network datasets, subtypes and attachment links are not kept.', 'The first use loads a map engine of about 40 MB.'] },
+    gpkg: { tab: 'GeoPackage', h: 'Convert a GeoPackage', hint: 'The .gpkg file', re: /\.gpkg$/i, li: ['Each layer can be in a different projection.', 'Layers already in DrukRef23 are copied unchanged and listed for you.', 'The first use loads a map engine of about 40 MB.'] },
+    dxf: { tab: 'CAD (DWG, DXF)', h: 'Convert CAD drawings', hint: 'The .dwg or .dxf file', re: /\.(dxf|dwg|dgn|prj)$/i, li: ['Add a .dwg or a .dxf. You can download the result as DWG, as DXF, or both.', 'Each DWG is read again and compared with the converted drawing before you get it. If anything is missing, you get the DXF only.', 'A .dxf must be a normal (ASCII) one.', 'Layers, colours, blocks, text and hatches are kept.', 'Drawings rarely name their projection, so the page often has to ask you.', 'Coordinates and areas written as text are not changed. Correct them yourself.'] },
+    raster: { tab: 'Raster', h: 'Convert rasters', hint: '.tif, .img, .asc or .bil', re: /\.(tiff?|img|asc|bil|bip|bsq|flt|jp2|ecw|sid|vrt|dem|hgt|tfw|tifw|tfwx|blw|igw|hdr|clr|stx|ige|rrd|aux|ovr|prj|aux\.xml)$/i, li: ['Add the .tfw, .prj or .hdr too, if the raster has them.', 'Use "Nearest" for land-use classes and codes. "Bilinear" or "Cubic" suit elevation and photos.', 'You get a GeoTIFF inside a ZIP.', 'The first use loads a map engine of about 40 MB.'] },
+    csv: { tab: 'CSV', h: 'Convert a list of points', hint: '.csv or .txt', re: /\.(csv|txt)$/i, li: ['Columns for easting and northing, or latitude and longitude. Latitude and longitude become northing and easting.', 'These files never name their projection, so the page detects it or asks you.', 'For a single point, use the "One point" tab.'] },
+  };
+  const states = Object.fromEntries(Object.keys(KINDS).map(k => [k, { k, done: [], files: null, asked: new Map(), answers: new Map(), dxf: new Map(), said: null, moved: '', hold: false, opts: { from: 'auto', code: '', via: 'now', resample: 'near' } }]));
+  let S = states.xml, now = S; const waiting = new Set(), OPTS = ['from', 'code', 'via', 'resample'];      // S: the tab on screen, now: the tab being converted
+  /** Shown while files are converted: how a survey works, in two scenes that take turns (each conversion starts with the other one).
+      Total station: it aims at the prism on each corner, light goes there and back (angle and distance), the point is plotted, and the parcel is drawn.
+      RTK GNSS: satellites reach the base on a known point and the rover, the base radios its correction, and the rover plots each corner.
+      Only transform and opacity move, each on a layer of its own, so the browser keeps it going while a large file keeps this page busy. */
+  {
+    const W = 410, H = 242, EYE = [96, 84], END = 8.8, SHOT = 1.55, C = [[205, 186, 53], [306, 197, 57], [374, 152, 41], [262, 139, 37]].map(([x, y, h]) => ({ x, y, h, tilt: Math.atan2(y - h - EYE[1], x - EYE[0]) * 180 / Math.PI, far: Math.hypot(y - h - EYE[1], x - EYE[0]) }));
+    let css = '', layers = '', n = 0; const scenes = []; const f = v => +v.toFixed(2);
+    /** One layer. steps: [seconds, css]. The style without animation is the finished drawing, for people who turned animations off. */
+    const layer = (svg, steps, at = [0, 0], still = '') => {
+      const id = 'sv' + n++; if (steps) css += `@keyframes ${id}{${steps.map(([t, s]) => f(t / END * 100) + '%{' + s + '}').join('')}}`;
+      layers += `<div style="transform-origin:${f(at[0] / W * 100)}% ${f(at[1] / H * 100)}%;${still}${steps ? `;animation:${id} ${END}s linear infinite` : ''}"><svg viewBox="0 0 ${W} ${H}">${svg}</svg></div>`;
+    };
+    const line = (p, q, more) => `<path d="M${p[0]} ${p[1]}L${q[0]} ${q[1]}" ${more}/>`, gone = [[END - .6, 'opacity:1'], [END - .15, 'opacity:0'], [END, 'opacity:0']];
+    // the land
+    const land = `<path fill="#8fb8a9" opacity=".55" d="M0 128Q44 74 92 104T176 88T262 104T338 78T410 116V150H0Z"/><path fill="#7aa893" opacity=".6" d="M0 140Q70 104 150 126T300 118T410 134V160H0Z"/><path fill="#a9c98d" d="M0 138Q110 122 220 130T410 132V206Q410 218 398 218H12Q0 218 0 206Z"/><path fill="none" stroke="#8db06f" stroke-width="1.4" stroke-linecap="round" d="M150 164l3-6 3 6M178 206l3-6 3 6M338 176l3-6 3 6M236 208l3-6 3 6M330 142l2-4 2 4M146 200l3-6 3 6"/>`; layer(land);
+    // the parcel, drawn as its corners are measured
+    const parcel = late => {
+    layer(`<path fill="#c98a00" opacity=".38" d="M${C.map(c => c.x + ' ' + c.y).join('L')}Z"/>`, [[0, 'opacity:0'], [SHOT * 4 + .45, 'opacity:0'], [SHOT * 4 + .95, 'opacity:1'], ...gone]);
+    C.forEach((c, i) => {
+      const to = C[(i + 1) % 4], from = i < 3 ? SHOT * (i + 1) + late : SHOT * 4 + .05, dx = to.x - c.x, dy = to.y - c.y, turn = f(Math.atan2(dy, dx) * 180 / Math.PI), len = Math.hypot(dx, dy);
+      layer(line([c.x, c.y], [c.x + len, c.y], 'stroke="#2f2d3b" stroke-width="2.4" stroke-linecap="round"'), [[0, `transform:rotate(${turn}deg) scaleX(0);opacity:0`], [from, `transform:rotate(${turn}deg) scaleX(0);opacity:0`], [from + .02, `transform:rotate(${turn}deg) scaleX(0);opacity:1`], [from + .4, `transform:rotate(${turn}deg) scaleX(1);opacity:1`], [END - .6, `transform:rotate(${turn}deg) scaleX(1);opacity:1`], [END - .15, `transform:rotate(${turn}deg) scaleX(1);opacity:0`], [END, `transform:rotate(${turn}deg) scaleX(1);opacity:0`]], [c.x, c.y], `transform:rotate(${turn}deg)`);
+    });
+    }; parcel(1.15);
+    const mark = (c, i, t0) =>
+      layer(`<circle cx="${c.x}" cy="${c.y}" r="4.6" fill="#fff" stroke="#2f2d3b" stroke-width="2"/><circle cx="${c.x}" cy="${c.y}" r="1.6" fill="#2f2d3b"/><text x="${c.x + 9}" y="${c.y + (i < 2 ? 13 : -6)}" font-size="12" font-weight="700" fill="#2f2d3b" font-family="system-ui,sans-serif">${i + 1}</text>`, [[0, 'transform:scale(0);opacity:1'], [t0, 'transform:scale(0);opacity:1'], [t0 + .16, 'transform:scale(1.35);opacity:1'], [t0 + .28, 'transform:scale(1);opacity:1'], ...gone.map(([t, o]) => [t, 'transform:scale(1);' + o])], [c.x, c.y]);
+    const title = t => { layer(`<text x="205" y="237" text-anchor="middle" font-size="15" font-weight="600" fill="#2f2d3b" font-family="system-ui,sans-serif">${t}</text>`); scenes.push(layers); layers = ''; };
+    // prism poles, far ones first
+    layer(C.map((c, i) => [c, i]).sort((p, q) => p[0].y - q[0].y).map(([c]) => { const s = c.h / 53, y = c.y - c.h, r = 6.2 * s; return `<ellipse cx="${c.x + 5 * s}" cy="${c.y + .5}" rx="${f(8 * s)}" ry="${f(2 * s)}" fill="#2f2d3b" opacity=".22"/>` + [0, 1, 2, 3, 4].map(k => line([c.x, f(c.y - c.h * k / 5)], [c.x, f(c.y - c.h * (k + 1) / 5)], `stroke="${k % 2 ? '#fff' : '#cf3a30'}" stroke-width="${f(2.8 * s)}"`)).join('') + `<circle cx="${c.x}" cy="${y}" r="${f(r)}" fill="#e0a526" stroke="#5c430c" stroke-width=".9"/><circle cx="${c.x}" cy="${y}" r="${f(r * .62)}" fill="#dff1f7" stroke="#5c430c" stroke-width=".6"/><path stroke="#6f9fb0" stroke-width=".6" d="M${c.x} ${y}v${f(-r * .6)}M${c.x} ${y}l${f(r * .52)} ${f(r * .3)}M${c.x} ${y}l${f(-r * .52)} ${f(r * .3)}"/>`; }).join(''));
+    // for each corner: the beam, the light that goes there and back, the flash on the prism, the plotted point
+    C.forEach((c, i) => {
+      const s = SHOT * i, r = `rotate(${f(c.tilt)}deg)`, far = f(c.far / W * 100), ray = (t, x, o) => [t, `transform:${r} scaleX(${x});opacity:${o}`], dot = (t, x, o) => [t, `transform:${r} translateX(${x}%);opacity:${o}`], start = s ? [[0, 0]] : [];
+      layer(line(EYE, [EYE[0] + c.far, EYE[1]], 'stroke="#d92b1f" stroke-width="1.7"'), [...start.map(() => ray(0, 0, 0)), ray(s + .28, 0, 0), ray(s + .3, 0, .85), ray(s + .5, 1, .85), ray(s + 1.2, 1, .85), ray(s + 1.38, 1, 0), ray(END, 1, 0)], EYE, 'opacity:0');
+      layer(`<circle cx="${EYE[0]}" cy="${EYE[1]}" r="6" fill="#ff5a3c" opacity=".35"/><circle cx="${EYE[0]}" cy="${EYE[1]}" r="3" fill="#fff" stroke="#d92b1f" stroke-width="1.2"/>`, [...start.map(() => dot(0, 5, 0)), dot(s + .45, 5, 0), dot(s + .5, 5, 1), dot(s + .82, far, 1), dot(s + 1.14, 5, 1), dot(s + 1.2, 5, 0), dot(END, 5, 0)], EYE, 'opacity:0');
+      layer(`<circle cx="${c.x}" cy="${c.y - c.h}" r="11" fill="#fff" stroke="#e0a526" stroke-width="2" opacity=".85"/>`, [[0, 'transform:scale(.3);opacity:0'], [s + .78, 'transform:scale(.3);opacity:0'], [s + .84, 'transform:scale(.6);opacity:1'], [s + 1.15, 'transform:scale(1.4);opacity:0'], [END, 'transform:scale(1.4);opacity:0']], [c.x, c.y - c.h], 'opacity:0');
+      mark(c, i, s + 1.12);
+    });
+    // the surveyor and the total station
+    layer(`<ellipse cx="80" cy="206" rx="54" ry="5" fill="#2f2d3b" opacity=".2"/>
+<g stroke-linecap="round" stroke-linejoin="round"><path stroke="#2c3a52" stroke-width="9" fill="none" d="M47 142L44 200M55 142L59 200"/><path stroke="#3a2c22" stroke-width="6" d="M43 203h7M58 203h7"/><path fill="#ef7f1a" stroke="#b85a08" stroke-width="1" d="M41 100Q50 93 61 100L63 145H39Z"/><path stroke="#f5ef9a" stroke-width="3" fill="none" d="M46 98V144M57 98V144M40 126H62"/><path fill="#c98d62" d="M48 88h8v10h-8z"/><circle cx="53" cy="81" r="9.5" fill="#d79c70"/><path fill="#fff" stroke="#b9bcc0" stroke-width=".9" d="M42.5 78.500Q43 66 53.500 66Q63 66 64 77L68 78.500Z"/><circle cx="58" cy="82" r="1" fill="#2f2d3b"/></g>
+<g stroke-linecap="round"><path stroke="#7d551f" stroke-width="4.500" d="M90 114L72 205M102 114L122 205"/><path stroke="#a87632" stroke-width="4.500" d="M96 114V200"/><path stroke="#4b5058" stroke-width="4" d="M74 195L71.500 206M120 195L122.500 206M96 192V203"/><path stroke="#ef7f1a" stroke-width="6" fill="none" stroke-linejoin="round" d="M52 105L66 119L84 104"/><circle cx="85" cy="103" r="3" fill="#d79c70"/></g>
+<path fill="#3a3f47" d="M82 109h28v5H82zM86 105h20v4H86z"/><path fill="#e3b437" stroke="#7a5a10" stroke-width=".9" d="M83 105V74q0-5 5-5h16q5 0 5 5v31z"/><path fill="#fbe08a" opacity=".7" d="M85 103V75q0-4 3-4h2v32z"/><path fill="none" stroke="#3a3f47" stroke-width="3" stroke-linecap="round" d="M88 69v-6h16v6"/><rect x="87" y="94" width="18" height="8" rx="1" fill="#31484a"/><path stroke="#9fd7c6" stroke-width="1" d="M89 96.500h11M89 99.500h7"/>`);
+    const aim = C.flatMap((c, i) => [[SHOT * i + (i ? .25 : 0), `transform:rotate(${f(c.tilt)}deg)`], [SHOT * i + 1.4, `transform:rotate(${f(c.tilt)}deg)`]]);
+    layer(`<path fill="#4b5058" stroke="#24272c" stroke-width=".9" d="M77 80.500h9V77h26l3-1.500v17L112 91H86v-3.500h-9z"/><path fill="#8b9097" d="M87 78.500h24v2.500H87z"/><ellipse cx="115" cy="84" rx="1.900" ry="8" fill="#a9d6e6" stroke="#24272c" stroke-width=".9"/><circle cx="96" cy="84" r="4.200" fill="#e3b437" stroke="#7a5a10" stroke-width=".9"/>`, [...aim, [SHOT * 4 + 1.6, aim.at(-1)[1]], [END, aim[0][1]]], EYE, aim[0][1]);
+    title('Total station: angle and distance');
+
+    // RTK GNSS
+    const SAT = [[58, 28], [158, 16], [262, 22], [352, 40]], BASE = [62, 112], TALL = 82, R = C.map(c => { const s = [1, 1.04, .8, .72][C.indexOf(c)], y = c.y - TALL * s; return { ...c, s, top: [c.x, y], tilt: Math.atan2(y - BASE[1], c.x - BASE[0]) * 180 / Math.PI, far: Math.hypot(y - BASE[1], c.x - BASE[0]) }; });
+    const waves = to => `<g stroke="#2a5c9a" stroke-width="1.1" stroke-dasharray="4 4" opacity=".55">${SAT.map(s => line([s[0], s[1] + 6], to, '')).join('')}</g>`, drops = SAT.map(s => `<circle cx="${s[0]}" cy="${s[1] + 6}" r="5" fill="#fff" stroke="#2a5c9a" stroke-width="2.4"/>`).join('');
+    layer(land); parcel(.95); layer(waves(BASE));
+    layer(`<ellipse cx="66" cy="204" rx="32" ry="4" fill="#2f2d3b" opacity=".2"/><path fill="#fff" stroke="#2f2d3b" stroke-width="1.6" stroke-linejoin="round" d="M62 196l6 9H56z"/><g stroke-linecap="round"><path stroke="#7d551f" stroke-width="3.6" d="M59 133L42 203M65 133L83 203"/><path stroke="#a87632" stroke-width="3.6" d="M62 133V190"/></g><path fill="#3a3f47" d="M52 129h20v5H52zM60 118h4v12h-4z"/><path fill="#f4f5f6" stroke="#4b5058" stroke-width="1" d="M47 119q0-11 15-11t15 11z"/><path fill="#ef7f1a" d="M46.500 118h31v3.500h-31z"/>
+<path stroke="#3a3f47" stroke-width="1.600" d="M86 160V120"/><circle cx="86" cy="119" r="2" fill="#e06a00"/><rect x="77" y="158" width="18" height="13" rx="2" fill="#4b5058" stroke="#24272c" stroke-width=".8"/><circle cx="82" cy="164.500" r="1.500" fill="#7fe0a0"/><path stroke="#c9ccd1" stroke-width="1" d="M86 163h6M86 166h6"/><text x="24" y="172" text-anchor="middle" font-size="12" font-weight="700" fill="#2f2d3b" font-family="system-ui,sans-serif">Base</text>`);
+    const beat = (...k) => [0, 1, 2, 3].flatMap(i => k.map(([t, s]) => [SHOT * i + t, s])), last = s => [END, s];
+    layer(drops, [...beat([.02, 'transform:scale(1);opacity:1'], [.5, 'transform:scale(.1);opacity:1'], [.54, 'transform:scale(.1);opacity:0'], [SHOT - .03, 'transform:scale(1);opacity:0']), last('transform:scale(1);opacity:0')], BASE, 'opacity:0');
+    layer('<g fill="none" stroke="#e06a00" stroke-width="1.800"><circle cx="86" cy="119" r="7"/><circle cx="86" cy="119" r="13"/><circle cx="86" cy="119" r="19"/></g>', [...beat([.4, 'transform:scale(.2);opacity:0'], [.48, 'transform:scale(.4);opacity:.9'], [1, 'transform:scale(1.25);opacity:0'], [SHOT - .03, 'transform:scale(.2);opacity:0']), last('transform:scale(.2);opacity:0')], [86, 119], 'opacity:0');
+    R.forEach((c, i) => {
+      const s = SHOT * i, zero = o => s ? [[0, o]] : [], turn = `rotate(${f(c.tilt)}deg)`, dot = (t, x, o) => [t, `transform:${turn} translateX(${f(x)}%);opacity:${o}`], far = c.far / W * 100;
+      layer(waves(c.top), [...zero('opacity:0'), [s, 'opacity:0'], [s + .08, 'opacity:1'], [s + 1.05, 'opacity:1'], [s + 1.18, 'opacity:0'], last('opacity:0')], [0, 0], i ? 'opacity:0' : '');
+      layer(drops, [...zero('transform:scale(1);opacity:0'), [s + .01, 'transform:scale(1);opacity:0'], [s + .04, 'transform:scale(1);opacity:1'], [s + .52, 'transform:scale(.1);opacity:1'], [s + .56, 'transform:scale(.1);opacity:0'], last('transform:scale(.1);opacity:0')], c.top, 'opacity:0');
+      layer(line(BASE, c.top, 'stroke="#e06a00" stroke-width="1.600"'), [...zero('opacity:0'), [s + .45, 'opacity:0'], [s + .55, 'opacity:.75'], [s + 1, 'opacity:.75'], [s + 1.12, 'opacity:0'], last('opacity:0')], [0, 0], 'opacity:0');
+      layer(`<circle cx="${BASE[0]}" cy="${BASE[1]}" r="6.500" fill="#e06a00" opacity=".3"/><circle cx="${BASE[0]}" cy="${BASE[1]}" r="3.600" fill="#fff" stroke="#e06a00" stroke-width="2"/>`, [...zero(dot(0, 4, 0)[1]), dot(s + .5, 4, 0), dot(s + .54, 4, 1), dot(s + .86, far, 1), dot(s + .9, far, 0), dot(END, far, 0)], BASE, 'opacity:0');
+      mark(c, i, s + .92);
+    });
+    // the rover: a surveyor who walks from corner to corner with the receiver on a pole. Drawn at the first corner
+    const go = c => `transform:translate(${f((c.x - R[0].x) / W * 100)}%,${f((c.y - R[0].y) / H * 100)}%) scale(${c.s})`;
+    layer(`<g transform="translate(${R[0].x} ${R[0].y})"><ellipse cx="-14" cy="1" rx="20" ry="3" fill="#2f2d3b" opacity=".22"/><g stroke-linecap="round" stroke-linejoin="round"><path stroke="#2c3a52" stroke-width="5.500" fill="none" d="M-21-31L-24-2M-16-31L-13-2"/><path stroke="#3a2c22" stroke-width="3.800" d="M-25 0h5M-14 0h5"/><path fill="#ef7f1a" stroke="#b85a08" stroke-width=".8" d="M-25-56Q-19-60-12-56L-11-29H-26Z"/><path stroke="#f5ef9a" stroke-width="2" fill="none" d="M-22-57V-30M-15-57V-30M-25-40H-12"/><circle cx="-17" cy="-66" r="6" fill="#d79c70"/><path fill="#fff" stroke="#b9bcc0" stroke-width=".7" d="M-23.500-67.500Q-23-75.500-17-75.500Q-11-75.500-10.500-68.500L-8-67.500Z"/></g>
+<path stroke="#e9ebee" stroke-width="2.600" d="M0 0V-76"/><path stroke="#cf3a30" stroke-width="2.600" stroke-dasharray="9 9" d="M0-4V-74"/><path fill="#24272c" d="M-4-49h9v13h-9z"/><path fill="#9fd7c6" d="M-2.500-47h6v7h-6z"/><path stroke="#ef7f1a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M-17-53L-9-44L-1-50"/><circle cx="-.5" cy="-50" r="2" fill="#d79c70"/><path fill="#f4f5f6" stroke="#4b5058" stroke-width=".9" d="M-10-77q0-9 10-9t10 9z"/><path fill="#2a9d5c" d="M-10.500-78h21v3h-21z"/><text x="0" y="-91" text-anchor="middle" font-size="12" font-weight="700" fill="#2f2d3b" stroke="#e4f1eb" stroke-width="3" paint-order="stroke" font-family="system-ui,sans-serif">Rover</text></g>`, [...R.flatMap((c, i) => [[SHOT * i, go(c)], [SHOT * i + (i < 3 ? 1.18 : 1.5), go(c)]]), last(go(R[3]))], [R[0].x, R[0].y]);
+    // the receiver has its fixed position: a green ring
+    R.forEach((c, i) => layer(`<circle cx="${c.top[0]}" cy="${f(c.top[1])}" r="15" fill="none" stroke="#1f9a55" stroke-width="3"/>`, [[0, 'transform:scale(.3);opacity:0'], [SHOT * i + .84, 'transform:scale(.3);opacity:0'], [SHOT * i + .9, 'transform:scale(.6);opacity:1'], [SHOT * i + 1.2, 'transform:scale(1.3);opacity:0'], last('transform:scale(1.3);opacity:0')], c.top, 'opacity:0'));
+    layer(SAT.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${[-14, -5, 6, 14][i]})"><path stroke="#4b5058" stroke-width="1.600" d="M-9 0H9M0 5v4"/><path fill="#34507f" stroke="#1d2f50" stroke-width=".8" d="M-23-5h14V5h-14zM9-5h14V5H9z"/><path stroke="#9db7de" stroke-width=".7" d="M-18.300-5V5M-13.600-5V5M13.700-5V5M18.400-5V5M-23 0h14M9 0h14"/><rect x="-5" y="-6.500" width="10" height="12" rx="1.500" fill="#e3b437" stroke="#7a5a10" stroke-width=".8"/><path fill="#f4f5f6" stroke="#4b5058" stroke-width=".8" d="M-4.500 8q4.500 5 9 0z"/></g>`).join(''), [[0, 'transform:translateX(-.7%)'], [END / 2, 'transform:translateX(.7%)'], [END, 'transform:translateX(-.7%)']]);
+    title('RTK GNSS: satellites and base correction');
+
+    css += '@keyframes svA{0%,48%{opacity:1}50%,98%{opacity:0}100%{opacity:1}}@keyframes svB{0%,48%{opacity:0}50%,98%{opacity:1}100%{opacity:0}}';
+    $('survey').innerHTML = `<style>${css}</style>` + scenes.map((s, i) => `<div style="opacity:${1 - i};animation:sv${'AB'[i]} ${2 * END}s linear infinite">${s}</div>`).join('');
+  }
+  /** The files that were chosen, by name. A folder counts as one. */
+  const chosenText = fs => { const n = [...new Set(fs.map(f => (f.path || f.file?.webkitRelativePath || f.webkitRelativePath || f.name).split('/')[0]))]; return `Chosen: ${n.slice(0, 5).join(', ')}${n.length > 5 ? ` and ${n.length - 5} more` : ''}`; };
+  const showStatus = () => { const [t, c] = S.said || (ready ? ['Ready.', 'good'] : ['Loading the shift grid…', '']); $('status').textContent = t; $('status').className = c; $('moved').textContent = S.moved; $('moved').hidden = !S.moved; $('held').hidden = !S.hold; if (S.hold) $('chosen').textContent = chosenText(S.files); const on = busy && now === S, wait = !on && waiting.has(S) && c !== 'bad'; $('results').classList.toggle('working', on || wait); if ($('work').hidden && (on || wait)) $('survey').classList.toggle('rtk'); $('work').hidden = !(on || wait); $('workh').textContent = on ? 'Converting…' : 'Waiting…'; $('workt').textContent = t; const s = !!(on && job?.stopped); $('stop').disabled = s; $('stop').textContent = s ? 'Stopping…' : 'Stop'; };
+  /** Lets the browser draw once. The icon then keeps turning while a large file keeps this page busy, because the browser turns it on its own. */
+  const drawn = () => new Promise(r => { requestAnimationFrame(() => setTimeout(r, 20)); setTimeout(r, 150); });
+  const status = (t, c = '', my = S) => { my.said = [t, c]; if (my === S) showStatus(); };
+  // The drawing on each tab: survey instrument, parcel with its corners, database, package, drawing compass, picture, table.
+  const ICONS = {
+    xml: '<path d="M8 3.5h8v8H8zM12 1.5v2M9 11.5v2.5h6v-2.5M10 14l-4.5 8M14 14l4.5 8M12 14v6"/><circle cx="12" cy="7.5" r="1.8"/>',
+    shp: '<path d="M5 8l9-4 6 8-5 8-10-2z"/><path class="dot" d="M3 6h4v4H3zM12 2h4v4h-4zM18 10h4v4h-4zM13 18h4v4h-4zM3 16h4v4H3z"/>',
+    gdb: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    gpkg: '<path d="M12 2.5l8.5 4.5v10L12 21.5 3.5 17V7zM3.5 7l8.5 4.5L20.5 7M12 11.5v10M7.7 4.8l8.6 4.5v4"/>',
+    dxf: '<circle cx="12" cy="5" r="2.2"/><path d="M12 1v1.8M11 7L5 21.5M13 7l6 14.5M4.5 13c4 4 11 4 15 0"/>',
+    raster: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="8.5" cy="9" r="1.7"/><path d="M3.5 18l5-5 3.5 3.5 4-5 4.5 5.5"/>',
+    csv: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 9.3h18M3 14.7h18M9 4v16M15 4v16"/>',
+  };
+  $('kinds').innerHTML = Object.entries(KINDS).map(([k, v]) => `<button role="tab" id="k-${k}" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${v.tab}</button>`).join('');
+  function openKind(k) {
+    S = states[k]; const v = KINDS[k];
+    for (const n in KINDS) { $('k-' + n).setAttribute('aria-selected', n === k); $('k-' + n).tabIndex = n === k ? 0 : -1; }
+    $('panel').setAttribute('aria-labelledby', 'k-' + k); $('kh').textContent = v.h; $('khint').textContent = v.hint; $('klist').innerHTML = v.li.map(t => `<li>${t}</li>`).join('');
+    $('folderbox').hidden = k !== 'gdb'; $('resbox').hidden = k !== 'raster';
+    for (const o of OPTS) $(o).value = S.opts[o];
+    $('saved').textContent = ''; extras(''); showStatus(); render();
+  }
+  /** Which files go to which tab: Map of tab to positions in names. This tab if they all fit, else one that fits them all, else each file to its own. */
+  function sort(names, zips) {
+    const keys = Object.keys(KINDS), all = names.map((n, i) => i), fits = n => keys.filter(k => KINDS[k].re.test(n)), kinds = names.map((n, i) => { const inside = (zips[i] || []).map(fits).filter(k => k.length); return inside.length ? keys.filter(k => inside.every(f => f.includes(k))) : fits(n); }), ours = kinds.filter(k => k.length), one = [S.k, ...keys].find(k => ours.every(f => f.includes(k)));
+    if (one) return new Map([[one, all]]);
+    const stem = n => n.replace(/\.[^./]+$/, '').toLowerCase(), of = names.map((n, i) => kinds[i].length < 2 ? kinds[i][0] : kinds[i].find(k => names.some((m, j) => kinds[j].length === 1 && kinds[j][0] === k && stem(m) === stem(n))) || kinds[i][0]);      // a .prj goes with the file of the same name
+    const out = new Map(), rest = of.includes(S.k) ? S.k : of.find(Boolean); of.forEach((k = rest, i) => out.set(k, [...(out.get(k) || []), i])); return out;
+  }
+
+  /** The names inside a ZIP, read from its list of contents, without unpacking it. */
+  async function inZip(f) {
+    try {
+      const end = new Uint8Array(await f.slice(Math.max(0, f.size - 65557)).arrayBuffer()), d = new DataView(end.buffer); let p = end.length - 22; while (p >= 0 && d.getUint32(p, true) !== 0x06054b50) p--; if (p < 0) return [];
+      const u = new Uint8Array(await f.slice(d.getUint32(p + 16, true), d.getUint32(p + 16, true) + d.getUint32(p + 12, true)).arrayBuffer()), v = new DataView(u.buffer), out = [];
+      for (let i = 0; i + 46 <= u.length && v.getUint32(i, true) === 0x02014b50;) { const n = v.getUint16(i + 28, true); out.push(new TextDecoder().decode(u.subarray(i + 46, i + 46 + n))); i += 46 + n + v.getUint16(i + 30, true) + v.getUint16(i + 32, true); }
+      return out.filter(n => !n.endsWith('/') && !n.startsWith('__MACOSX/'));
+    } catch { return []; }
+  }
+
+  // dark or light
+  { const b = $('look'), root = document.documentElement; const say = () => { b.title = root.dataset.look === 'light' ? 'Use dark colours' : 'Use light colours'; b.setAttribute('aria-label', b.title); }; say();
+    b.onclick = () => { const v = root.dataset.look === 'light' ? 'dark' : 'light'; root.dataset.look = v; say(); try { document.cookie = `look=${v}; path=/; max-age=31536000; samesite=lax`; } catch { } try { localStorage.setItem('look', v); } catch { } }; }
+
+  // views
+  const views = ['files', 'point', 'help'];
+  const show = v => { if (KINDS[v]) { if (S.k !== v || !$('kinds').querySelector('[aria-selected=true]')) openKind(v); v = 'files'; } if (!views.includes(v)) v = 'files'; if (v === 'files' && !$('kinds').querySelector('[aria-selected=true]')) openKind('xml'); views.forEach(x => { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', x === v); $('t-' + x).tabIndex = x === v ? 0 : -1; }); if (v === 'files') paint(); };
+  const go = v => { try { location.hash = v; } catch { } show(v); };
+  const tabs = (pre, keys, to) => keys.forEach((v, i) => { $(pre + v).onclick = () => go(to(v)); $(pre + v).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: keys.length - 1 }[e.key]; if (d) { const n = $(pre + keys[(i + d) % keys.length]); n.focus(); n.click(); } }; });
+  tabs('t-', views, v => v === 'files' ? S.k : v); tabs('k-', Object.keys(KINDS), v => v);
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  // shift grid
+  const boot = () => { try { D23.loadGrid(globalThis.D23_GRID); globalThis.D23_GRID = null; ready = true; showStatus(); one(); next(); } catch (e) { noGrid('Reload the page.'); } };
+  const noGrid = t => { for (const s of Object.values(states)) status('The shift grid did not load. ' + t, 'bad', s); };
+  if (globalThis.D23_GRID) queueMicrotask(boot); else { $('gridjs').onload = boot; $('gridjs').onerror = () => noGrid('Check your connection and reload the page.'); }
+
+  // map of registered land, used to detect a projection. Without it the page asks more often, so a failure is not an error
+  const placed = new Promise(r => { const go = () => { try { D23.loadPlaces(globalThis.D23_PLACES); globalThis.D23_PLACES = null; } catch { } r(); }; if (globalThis.D23_PLACES) go(); else { $('placesjs').onload = go; $('placesjs').onerror = r; setTimeout(r, 15000); } });
+
+  // downloads: the Claude page asks the viewer; a copy opened from disk uses the browser
+  const hosted = !!globalThis.claude?.use;
+  if (hosted) claude.use('downloads').then(d => { saver = d; $('nosave').hidden = d !== null; actions(); }).catch(() => { saver = null; $('nosave').hidden = false; actions(); });
+
+  // GeoDatabase, GeoPackage and raster files: GDAL runs in a worker, started the first time it is needed
+  let worker = null, up = null, waits = new Map(), calls = 0;
+  const plain = m => { const x = new Error(m); x.plain = true; return x; };
+  const stopEngine = m => { worker?.terminate(); worker = up = null; waits.forEach(w => w.no(new Error(m))); waits.clear(); };
+  const send = (op, args) => new Promise((yes, no) => { waits.set(++calls, { yes, no }); worker.postMessage({ id: calls, op, args }); });
+  async function start() {
+    try { worker = work('engine.js'); } catch { throw plain('GeoDatabase, GeoPackage and raster files, and other systems, only work on the online page, not in a copy opened from disk. Nothing was converted.'); }
+    worker.onmessage = ({ data: d }) => { if (d.progress) { const t = `Loading the map engine, first time only: ${Math.round(d.progress * 100)}%`; if (busy) status(t, '', now); else if (!$('v-point').hidden) $('pmsg').textContent = t; return; } const w = waits.get(d.id); if (!w) return; waits.delete(d.id); d.error === undefined ? w.yes(d.ok) : w.no(new Error(d.error)); if (d.dead) stopEngine(d.error); };
+    worker.onerror = () => stopEngine('the map engine stopped');
+    try { await send('init', [D23.gsb()]); } catch { stopEngine('stopped'); throw plain('The map engine could not be loaded. Check your connection and try again. Nothing was converted.'); }
+  }
+  async function engine(op, ...args) { if (job?.stopped) throw new Error('stopped'); up ??= start(); try { await up; } catch (e) { up = null; throw e; } return send(op, args); }
+  const gis = D23Gis(engine);
+
+  // AutoCAD drawings, step 1: DWG to DXF, in a worker of its own for each drawing
+  const NOT_DWG = 'This DWG could not be read here. In AutoCAD, save it as DXF, then add the .dxf file. Nothing was converted.';
+  const dwgToDxf = u => new Promise((yes, no) => {
+    const bad = D23Dwg.refuse(u); if (bad) return no(plain(bad));
+    let w; try { w = work('dwg.js'); } catch { return no(plain('DWG files only work on the online page, not in a copy opened from disk. Save it as DXF first. Nothing was converted.')); }
+    const kill = () => end(no)(new Error('stopped')), end = f => x => { job?.ends.delete(kill); w.terminate(); f(x); }; job?.ends.add(kill);
+    w.onmessage = ({ data: d }) => d.dxf ? end(yes)(d.dxf) : end(no)(plain(d.loaded ? NOT_DWG : 'The DWG reader could not be loaded. Check your connection and try again. Nothing was converted.'));
+    w.onerror = e => { e.preventDefault?.(); end(no)(plain(NOT_DWG)); }; w.postMessage(u);
+  });
+
+  /** Step 3: the converted DXF as DWG. Gives null when it cannot be written, or is not the same as the DXF when it is read again. */
+  const dxfToDwg = u => new Promise(yes => {
+    let w; try { w = work('dwgout.js'); } catch { return yes(null); }
+    const kill = () => end(null), end = x => { job?.ends.delete(kill); w.terminate(); yes(x); }; job?.ends.add(kill); w.onmessage = ({ data: d }) => end(d.dwg || null); w.onerror = e => { e.preventDefault?.(); end(null); }; w.postMessage(u);
+  });
+
+  // source systems: the same choices for files and for one point ('' or 'p' before each id)
+  const groups = Object.entries(D23.LIST).reduce((m, [k, v]) => m.set(v[0], [...(m.get(v[0]) || []), [k, v[1]]]), new Map());
+  const choices = [...groups].sort((a, b) => /dzong/.test(a[0]) - /dzong/.test(b[0])).map(([g, a]) => `<optgroup label="${esc(g)}">${a.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</optgroup>`).join('') + '<option value="other">Another system (EPSG code or .prj)…</option>';
+  $('from').innerHTML = '<option value="auto">Automatic: detect it</option>' + choices; $('pfrom').innerHTML = choices; $('pfrom').value = '5266';
+  const extras = p => { const k = $(p + 'from').value; $(p + 'codebox').hidden = k !== 'other'; $(p + 'viabox').hidden = !(['auto', 'other'].includes(k) || D23.LIST[k][2] === 'wgs84'); };
+  const known = new Map();
+  /** The chosen system, or null for Automatic. */
+  async function chosen(o) {
+    const k = o.from, via = o.via; if (k === 'auto') return null; if (k !== 'other') return D23.source(k, via);
+    const t = o.code.trim(), id = via + t; if (!known.has(id)) known.set(id, await gis.custom(t, via)); return known.get(id);
+  }
+
+  const goOn = () => { if (job?.stopped) throw new Error('stopped'); };
+  const stamp = n => n.replace(/\.[^.]+$/, '').split('/').pop() + '_DrukRef23';
+  /** my: the tab. my.asked and my.answers: files that do not name their projection, what was asked, and the key chosen. */
+  async function convertAll(files, opt, kept, my) {
+    const { asked, answers } = my;
+    const all = [], out = [], used = new Set([...kept.values()].map(d => d.base));
+    for (const [name, bytes] of files) {
+      if (/\.zip$/i.test(name)) { try { for (const [n, b] of await D23.unzip(bytes)) all.push([name.replace(/\.zip$/i, '') + '/' + n, b]); } catch (e) { out.push({ name, error: e.plain ? e.message : 'This ZIP file could not be read.' }); } }
+      else all.push([name, bytes]);
+    }
+    const run = async (name, key, f) => {
+      if (kept.has(key)) return void out.push(kept.get(key));  // unchanged since the last answer
+      status(`Converting ${name}…`, '', my); await drawn(); goOn();
+      let hit; try { const r = await f({ ...opt, confirm: true, label: name, found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
+    const shp = new Map(), rest = [], gdbs = new Map(), rasters = [], left = [], shpStems = new Set(all.filter(f => /\.shp$/i.test(f[0])).map(f => f[0].slice(0, -4).toLowerCase()));
+    for (const [n, b] of all) { const m = /^((?:.*\/)?[^/]+\.gdb)\/([^/]+)$/i.exec(n); if (m) { if (!/\.lock$/i.test(m[2])) { if (!gdbs.has(m[1])) gdbs.set(m[1], []); gdbs.get(m[1]).push([m[2], b]); } } else if (/\.(tiff?|img|asc|bil|bip|bsq|flt)$/i.test(n)) rasters.push({ n, b, side: [] }); else left.push([n, b]); }
+    for (const f of left) {                                  // a raster's own .tfw, .prj, .hdr and .aux.xml go with it
+      const low = f[0].toLowerCase(), r = rasters.find(r => { const m = r.n.toLowerCase(), s = m.replace(/\.[^.]+$/, ''); return low === m + '.aux.xml' || low === m + '.ovr' || low === m + 'w' || low.startsWith(s + '.') && /^\.(tfw|tifw|tfwx|blw|igw|hdr|clr|stx|ige|rrd|aux|prj)$/.test(low.slice(s.length)) && !(low.endsWith('.prj') && shpStems.has(s)); });
+      r ? r.side.push(f) : rest.push(f);
+    }
+    for (const [p, f] of gdbs) { const label = p.split('/').pop(); await run(label, p, o => gis.vector('gdb', f, stamp(label), o)); }
+    for (const r of rasters) { const label = r.n.split('/').pop(); await run(label, r.n, o => gis.raster([[label, r.b], ...r.side.map(([n, b]) => [n.split('/').pop(), b])], stamp(label), my.opts.resample, o)); }
+    for (const [n, b] of rest.splice(0)) { const m = /^(.*?)\.(shp\.xml|shp|shx|dbf|prj|cpg|sbn|sbx|qix|fbn|fbx|qpj|qmd)$/i.exec(n); if (m) { const k = m[1].toLowerCase(); if (!shp.has(k)) shp.set(k, { name: m[1], f: new Map() }); shp.get(k).f.set(m[2].toLowerCase(), b); } else rest.push([n, b]); }
+    const prj = new Map(); for (const [n] of rest) { const k = n.replace(/\.(dxf|dwg)$/i, '').toLowerCase(), p = k !== n.toLowerCase() && shp.get(k); if (p && !p.f.has('shp') && p.f.has('prj')) { prj.set(n, new TextDecoder().decode(p.f.get('prj'))); shp.delete(k); } }   // a drawing's own .prj
+    for (const { name, f } of shp.values()) {
+      const label = name.split('/').pop();
+      if (!f.has('shp')) { out.push({ name: label, error: 'The .shp file is missing. Select all parts of the shapefile together.' }); continue; }
+      const stem = label + '_DrukRef23'; await run(label + '.shp', name + '.shp', async p => ({ ...await gis.simple(o => D23.convertShapefile(f, stem, o), p), stem }));
+    }
+    for (const [n, b] of rest) {
+      const label = n.split('/').pop(), stem = stamp(n);
+      if (/\.xml$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23.convertXml(b, o), p); return { ...r, stem, files: [[stem + '.xml', r.data]] }; });
+      else if (/\.see$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23See.convert(b, o), p); return { ...r, stem, files: [[stem + '.see', r.data]] }; });
+      else if (/\.(csv|txt)$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23.convertCsv(b, o), p), x = /\.\w+$/.exec(n)[0].toLowerCase(); return { ...r, stem, files: [[stem + x, r.data]] }; });
+      else if (/\.(dxf|dwg)$/i.test(n)) await run(label, n, async p => {
+        const dwg = /\.dwg$/i.test(n) || D23Dwg.isDwg(b); let d = dwg ? my.dxf.get(n) : b;
+        if (!d) { status(`Step 1 of 3: reading ${label}…`, '', my); my.dxf.set(n, d = await dwgToDxf(b)); }      // kept, so that a new projection does not read the drawing again
+        status(`Step ${dwg ? '2 of 3' : '1 of 2'}: converting ${label} to DrukRef23…`, '', my); await drawn(); goOn();
+        const r = await gis.simple(o => D23Dxf.convertDxf(d, o, prj.get(n) || ''), p);
+        status(`Step ${dwg ? '3 of 3' : '2 of 2'}: writing ${stem}.dwg and checking it…`, '', my); await drawn(); goOn();
+        const made = await dxfToDwg(r.data), files = [[stem + '.dxf', r.data]]; if (made) files.unshift([stem + '.dwg', made]);
+        if (made) r.notes.unshift('The DWG was read again, and every object of the converted drawing is in it at the same position. Dimensions in it are no longer linked to the lines they measure.'); else r.warn.unshift('This drawing could not be written as DWG without losing something, so you get a .dxf only. Open it in AutoCAD and use "Save As" if you need a DWG.');
+        return { ...r, stem, files };
+      });
+      else if (/\.dgn$/i.test(n)) out.push({ name: label, error: 'DGN drawings cannot be read here. In your CAD software, save it as DWG or DXF, then add that file.' });
+      else if (/\.gpkg$/i.test(n)) await run(label, n, o => gis.vector('gpkg', [['', b]], stem, o));
+      else if (/\.(gdbtable|gdbtablx|gdbindexes|atx|spx|freelist)$/i.test(n)) { if (!out.some(o => o.kind)) out.push({ name: label, kind: 1, error: 'This is one part of a GeoDatabase. Choose the whole .gdb folder instead.' }); }
+      else if (/\.(jp2|ecw|sid|vrt|dem|hgt)$/i.test(n)) out.push({ name: label, error: 'This raster type cannot be opened here. Save it as GeoTIFF first, or use the desktop tool.' });
+      else if (!/\/|^\./.test(n)) out.push({ name: label, error: 'This file type is not supported.' });
+    }
+    return out;
+  }
+
+  /** Starts the next tab that is waiting for the shift grid or for another tab to finish. */
+  function next() { const [my] = waiting; if (my && ready && !busy) { waiting.delete(my); take(my.files, null, my); } }
+  /** Files are chosen, or a choice was changed: nothing is converted until OK is pressed. */
+  const PRESS = 'Check "Your data is in", then press OK to convert.';
+  function hold(my, t = PRESS) { my.hold = t; my.done = []; my.files = [...my.files]; waiting.delete(my); status(t, '', my); }
+  const STOPPED = 'Stopped. Nothing was converted. Press OK to start again.';
+  /** redo: when only these files need converting again, after an answer about their projection. */
+  async function take(list, redo, my = S) {
+    let fs = [...list]; if (!fs.length) return;
+    if (list !== my.files) {                                  // new files: go to the tab they belong in
+      const names = fs.map(f => f.path || f.webkitRelativePath || f.name), zips = await Promise.all(names.map((n, i) => /\.zip$/i.test(n) ? inZip(fs[i].file || fs[i]) : null)), from = my, groups = sort(names, zips), many = groups.size > 1, k = groups.has(my.k) ? my.k : groups.keys().next().value;
+      const moved = many ? `You added more than one type. Each is in its own tab: ${Object.keys(KINDS).filter(k => groups.has(k)).map(k => KINDS[k].tab).join(', ')}. Press OK in each one.` : k !== my.k ? `Moved here from "${KINDS[my.k].tab}", because that is not the type of this file.` : '';
+      for (const [g, at] of groups) {
+        const to = states[g]; if (to !== from) to.opts = { ...to.opts, from: from.opts.from, code: from.opts.code, via: from.opts.via };
+        to.moved = moved; to.asked.clear(); to.answers.clear(); to.dxf.clear(); to.files = at.map(i => fs[i]); hold(to);
+      }
+      if (k !== from.k) go(k); if (S === states[k]) { render(); $('ok').focus(); }
+      return;
+    }
+    my.files = fs; my.hold = false;
+    if (!ready || busy) { waiting.add(my); status(ready ? 'Waiting for the other files to finish…' : 'Your files will be converted when the shift grid has loaded…', '', my); return; }
+    const kept = new Map(redo ? my.done.filter(d => d.files && !redo.includes(d.key)).map(d => [d.key, d]) : []);
+    busy = true; now = my; job = { stopped: false, ends: new Set() };
+    status('Reading the files…', '', my); await placed;
+    const begun = Date.now(); await drawn();
+    const end = async () => { const left = 600 - (Date.now() - begun); if (left > 0) await new Promise(r => setTimeout(r, left)); if (job.stopped && my.files) my.hold && my.hold !== STOPPED ? hold(my) : hold(my, STOPPED); busy = false; job = null; if (my.files !== fs && !waiting.has(my)) { my.done = []; my.hold ? status(my.hold, '', my) : status('Ready.', 'good', my); } if (my === S) { showStatus(); $('saved').textContent = ''; render(); } next(); };   // cleared meanwhile: nothing to show
+    let src; try { src = await chosen(my.opts); } catch (e) { my.done = []; status(e.plain ? e.message : 'This system could not be read.', 'bad', my); return end(); }
+    try {
+      const read = []; for (const f of fs) read.push([f.path || f.file?.webkitRelativePath || f.webkitRelativePath || f.name, new Uint8Array(await (f.file || f).arrayBuffer())]);
+      const done = my.done = await convertAll(read, { src, via: my.opts.via }, kept, my);
+      const good = done.filter(d => !d.error).length, wait = done.filter(d => d.ask).length, bad = done.length - good - wait;
+      if (!done.length) status('No files to convert were found.', 'bad', my);
+      else if (wait) status(`${wait === 1 ? 'One file does not name its projection.' : wait + ' files do not name their projection.'} Choose it in the results to continue.${good ? ' ' + good + ' converted.' : ''}${bad ? ' ' + bad + ' not converted.' : ''}`, '', my);
+      else status(bad ? `${good} converted, ${bad} not converted. See the reason beside each one.` : `${good === 1 ? 'Converted' : good + ' files converted'}. ${done.some(d => d.kept) ? 'Some layers were already in DrukRef23. See the list beside each file.' : 'Every coordinate was converted.'}`, bad ? 'bad' : 'good', my);
+    } catch (e) { my.done = []; status('The files could not be read. Close them in other programs and try again.', 'bad', my); }
+    end();
+  }
+
+  const num = (x, d = 3) => x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false });
+  /** The question shown for a file that does not name its projection. */
+  function question(d, i) {
+    const q = S.asked.get(d.key), n = S.done.filter(x => x.ask).length, f = q.found.list, best = q.found.likely ? f[0] : null;
+    const opts = f.length ? f.map(g => [g.key, g.name + (g === best ? ' (most likely)' : ''), `Would be at ${g.where[0].toFixed(4)}° N, ${g.where[1].toFixed(4)}° E${g.place ? ', in ' + g.place : ''}${best && !g.near ? '. No registered land there' : ''}`, g === best]) : Object.entries(D23.LIST).map(([k, v]) => [k, v[1], '']);
+    return `<fieldset class="ask" data-i="${i}"><legend>Which projection is this file in?</legend><p>${esc(q.text)} Nothing has been converted${d.error === '-' ? ' with a new choice' : ''} yet.</p>
+      <p class="small">${best ? 'The location points to the first answer, but not for certain. Check it, then convert.' : f.length ? 'These projections all put the data in or near Bhutan. Choose the one it was made in.' : 'The numbers could not be read in advance, so all projections are shown.'} If you are not sure, ask whoever made the file. For another system, use "Your data is in".</p>
+      <div class="opts">${opts.map(([k, name, at, on]) => `<label><input type="radio" name="ask${i}" value="${k}"${on ? ' checked' : ''}><span>${esc(name)}${at ? `<span class="small">${at}</span>` : ''}</span></label>`).join('')}</div>
+      ${n > 1 ? `<label><input type="checkbox"> Use this for all ${n} files that are waiting</label>` : ''}<div class="row"><button class="pri" data-go${best ? '' : ' disabled'}>Convert with this projection</button></div></fieldset>`;
+  }
+  $('list').addEventListener('change', e => { const b = e.target.closest('.ask'); if (b) b.querySelector('[data-go]').disabled = !b.querySelector('[type=radio]:checked'); });
+  $('list').addEventListener('click', e => {
+    if (busy) return;
+    const redo = e.target.closest('[data-again]'), go = e.target.closest('[data-go]');
+    if (redo) { const i = redo.dataset.again, d = S.done[i]; S.answers.delete(d.key); S.done = S.done.map(x => x === d ? { name: d.name, key: d.key, ask: true, error: '-' } : x); status('Choose the projection in the results.'); render(); return $('list').querySelector(`.ask[data-i="${i}"] input`)?.focus(); }
+    if (!go) return;
+    const b = go.closest('.ask'), k = b.querySelector('[type=radio]:checked')?.value, d = S.done[b.dataset.i]; if (!k) return;
+    const which = b.querySelector('[type=checkbox]')?.checked ? S.done.filter(x => x.ask) : [d];
+    which.forEach(x => S.answers.set(x.key, k)); go.disabled = true; take(S.files, which.map(x => x.key));
+  });
+
+  function render() {
+    const { done, answers } = S;
+    $('empty').hidden = done.length > 0; $('list').hidden = !done.length;
+    const bar = [$('actions'), $('copybox')], good = done.filter(d => !d.error); $('list').after(...bar);      // out of the list before it is drawn again
+    $('list').innerHTML = done.map((d, i) => {
+      const redo = (answers.has(d.key) || d.detected) && $('from').value === 'auto' ? `<div class="row"><button data-again="${i}">Change the projection</button></div>` : '';
+      if (d.ask) return `<div class="item"><h3 class="name">${esc(d.name)}</h3>${question(d, i)}</div>`;
+      if (d.error) return `<div class="item"><h3 class="name">${esc(d.name)}</h3><p class="bad"><b>Not converted.</b> ${esc(d.error)}</p>${redo}</div>`;
+      const ll = D23.where(...d.first[2]), g = d.from.deg, u = v => g ? num(v, 7) + '°' : num(v);
+      return `<div class="item"><h3 class="name">${esc(d.name)}</h3><p><b class="good">${d.kept ? 'Converted, except the layers already in DrukRef23.' : 'Fully converted.'}</b> ${d.counts.map(c => `${esc(c[0])}: ${c[1].toLocaleString('en-US')}`).join(', ')}</p>
+      ${d.image ? `<img class="pic" src="${d.url ??= URL.createObjectURL(new Blob([d.image], { type: 'image/png' }))}" alt="Preview of the converted raster">` : `<canvas class="plot" data-i="${i}" role="img" aria-label="Drawing of the converted data"></canvas>`}
+      <div class="scroll"><table><thead><tr><th>${esc(d.first[0])}</th><th>Easting${g ? ' or longitude' : ''}</th><th>Northing${g ? ' or latitude' : ''}</th></tr></thead><tbody><tr><td class="name">${esc(d.from.name)}</td><td>${u(d.first[1][0])}</td><td>${u(d.first[1][1])}</td></tr><tr><td>DrukRef23</td><td>${num(d.first[2][0])}</td><td>${num(d.first[2][1])}</td></tr></tbody></table></div>
+      <p class="small">Location: ${ll[0].toFixed(5)}° N, ${ll[1].toFixed(5)}° E. Check that this is the right place.</p>${redo}
+      ${d.warn.length ? `<div><b>Check these</b><ul>${d.warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+      ${d.notes.length ? `<div><b>Good to know</b><ul>${d.notes.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+      ${d.areas.length ? `<details><summary>Parcel areas before and after (${d.areas.length})</summary><div class="scroll"><table><thead><tr><th>Parcel</th><th>Before</th><th>After</th></tr></thead><tbody>${d.areas.slice(0, 500).map(a => `<tr><td class="name">${esc(a[0])}</td><td>${num(a[1])}</td><td>${num(a[2])}</td></tr>`).join('')}</tbody></table></div><p class="small">In the units of the original file${d.areas.length > 500 ? '. The first 500 are shown' : ''}.</p></details>` : ''}</div>`;
+    }).join('');
+    if (good.length === 1) $('list').querySelector('.plot,.pic')?.after(...bar);      // one result: right below its picture. Several: below them all
+    actions(); paint();
+  }
+
+  function paint() {
+    document.querySelectorAll('.plot').forEach(c => {
+      const d = S.done[c.dataset.i], w = c.clientWidth, h = c.clientHeight, r = Math.min(devicePixelRatio || 1, 2); if (!w || !d) return;
+      c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r);
+      let a = Infinity, b = Infinity, e = -Infinity, f = -Infinity;
+      const see = p => { a = Math.min(a, p[0]); e = Math.max(e, p[0]); b = Math.min(b, p[1]); f = Math.max(f, p[1]); };
+      d.draw.forEach(l => l.forEach(see)); d.dots.forEach(see);
+      const pad = 28, s = Math.min((w - 2 * pad) / Math.max(e - a, 1), (h - 2 * pad - 14) / Math.max(f - b, 1)), X = p => w / 2 + (p[0] - (a + e) / 2) * s, Y = p => h / 2 - 7 - (p[1] - (b + f) / 2) * s;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2f2d3b'; g.lineWidth = d.draw.length > 3000 ? .4 : 1.1; g.beginPath();
+      d.draw.forEach(l => l.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p)))); g.stroke();
+      g.fillStyle = '#c98a00'; const step = Math.ceil(d.dots.length / 30000), z = d.dots.length > 2000 ? 1 : d.dots.length > 300 ? 1.6 : 2.4;
+      for (let i = 0; i < d.dots.length; i += step) { g.beginPath(); g.arc(X(d.dots[i]), Y(d.dots[i]), z, 0, 7); g.fill(); }
+      const t = 110 / s, q = 10 ** Math.floor(Math.log10(t)), m = [5, 2, 1].map(k => k * q).find(k => k <= t) || q;
+      g.strokeStyle = g.fillStyle = '#2f2d3b'; g.lineWidth = 2; g.beginPath(); g.moveTo(16, h - 14); g.lineTo(16 + m * s, h - 14); g.stroke();
+      g.font = '13px system-ui, sans-serif'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 16, h - 20); g.textAlign = 'right'; g.fillText('North is up', w - 14, h - 12); g.textAlign = 'left';
+    });
+  }
+  let last = 0; const ro = new ResizeObserver(() => { const w = $('results').clientWidth; if (w && w !== last) { last = w; paint(); } }); ro.observe($('results'));
+
+  function actions() {
+    const done = S.done, good = done.filter(d => !d.error), blocked = hosted && saver === null;
+    $('actions').hidden = !done.length; $('save').hidden = !good.length || blocked; $('save').disabled = hosted && saver === undefined;
+    const cad = S.k === 'dxf', dwgs = good.filter(d => d.files.some(f => /\.dwg$/i.test(f[0]))).length, many = good.length > 1;
+    $('save').textContent = cad && dwgs ? many ? `Download ${good.length} files as DWG` : 'Download DWG' : cad ? many ? `Download ${good.length} files as DXF` : 'Download DXF' : many ? `Download ${good.length} converted files` : 'Download converted file';
+    $('save2').hidden = $('save').hidden || !cad || !dwgs; $('save2').disabled = $('save').disabled; $('save2').textContent = many ? `Download ${good.length} files as DXF` : 'Download DXF';
+    $('copybox').hidden = !(blocked && good.length);
+    if (blocked) { $('copies').replaceChildren(...good.flatMap(d => d.files.filter(f => /\.(xml|csv|txt)$/.test(f[0])).map(f => { const b = document.createElement('button'); b.textContent = 'Copy ' + f[0]; b.onclick = async () => { try { await navigator.clipboard.writeText(new TextDecoder().decode(f[1])); $('saved').textContent = 'Copied.'; } catch { $('saved').textContent = 'Copying was blocked by the browser.'; } }; return b; }))); if (!$('copies').children.length) $('copies').textContent = 'This type of file cannot be copied as text.'; }
+  }
+  const report = good => good.map(d => [d.name, `Converted from ${(d.all || [d.from]).map(s => s.name + (s.grid ? ' (with d03tod23.gsb)' : '')).join(', ')} to DrukRef23 / BNG2023 (EPSG:11341)`, `Date: ${new Date().toLocaleString('en-GB')}`, ...d.counts.map(c => `${c[0]}: ${c[1]}`), `${d.first[0]}: ${d.first[1].map(v => num(v, d.from.deg ? 9 : 3)).join(', ')} -> ${d.first[2].map(v => num(v)).join(', ')}`, ...d.warn.map(w => 'CHECK: ' + w), ...d.notes.map(w => 'Note: ' + w)].join('\r\n')).join('\r\n\r\n');
+  /** ext: for drawings, the kind asked for. A drawing without it is given in the kind it has. */
+  const save = async ext => {
+    const good = S.done.filter(d => !d.error), files = good.flatMap(d => { const x = d.files.filter(f => f[0].toLowerCase().endsWith(ext)); return S.k === 'dxf' && x.length ? x : d.files; }); let name, data;
+    if (files.length === 1 && (hosted ? /\.(csv|txt)$/ : /\.(csv|txt|see|xml|dwg|dxf)$/i).test(files[0][0])) [name, data] = [files[0][0], new Blob([files[0][1]])];
+    else { name = (good.length === 1 ? good[0].stem : 'DrukRef23_files') + '.zip'; data = new Blob([await D23.zip([...files, ['Conversion report.txt', new TextEncoder().encode(report(good))]])], { type: 'application/zip' }); }
+    const sent = `${name} was sent to your downloads.${name.endsWith('.zip') ? ' Before you open anything in it, right-click the ZIP and choose Extract All.' + (files.some(f => /\.(see|xml)$/i.test(f[0])) ? ' LISCAD cannot open a file from inside a ZIP: it says "Access denied".' : '') : ''}`;
+    $('saved').textContent = '';
+    if (!hosted) { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); $('saved').textContent = sent; return; }
+    try { await saver.save({ filename: name, data }); $('saved').textContent = sent; }
+    catch (e) { $('saved').textContent = e.code === 'declined' ? 'Download cancelled.' : e.code === 'rate_limited' ? 'Another download is open. Finish it, then try again.' : 'The file could not be saved here. Open this page in a computer browser and try again.'; }
+  };
+  $('save').onclick = () => save('.dwg'); $('save2').onclick = () => save('.dxf');
+  $('stop').onclick = () => {
+    if (!busy || now !== S) { if (waiting.has(S)) { hold(S, STOPPED); render(); } return; }      // only waiting for its turn
+    job.stopped = true; showStatus(); [...job.ends].forEach(f => f()); if (waits.size) stopEngine('stopped');
+  };
+  $('ok').onclick = () => { if (!S.hold) return; if (S.opts.from === 'other' && !S.opts.code.trim()) { status('Enter the EPSG code or .prj text first, then press OK.', 'bad'); return $('code').focus(); } take(S.files); };
+  $('unpick').onclick = $('clear').onclick = () => { S.done = []; S.files = null; S.hold = false; S.moved = ''; waiting.delete(S); S.asked.clear(); S.answers.clear(); S.dxf.clear(); $('pick').value = ''; status('Ready.', 'good'); render(); };
+  $('pick').onchange = e => { const f = [...e.target.files]; e.target.value = ''; take(f); };
+  $('folder').onclick = () => $('pickdir').click(); $('pickdir').onchange = $('pick').onchange;
+  for (const i of ['from', 'via', 'code', 'resample']) $(i).onchange = () => { extras(''); for (const o of OPTS) S.opts[o] = $(o).value; if ($('from').value === 'other' && !$('code').value.trim()) return void (i === 'from' && $('code').focus()); if (S.files) { hold(S); render(); } };  // a new choice: the same files wait for OK again
+  const drop = $('drop');
+  for (const n of ['dragenter', 'dragover']) drop.addEventListener(n, e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean), plain = [...e.dataTransfer.files]; items.some(i => i.isDirectory) ? Promise.all(items.map(i => entries(i, ''))).then(a => take(a.flat()), () => status('That folder could not be read. Zip it and try again.', 'bad')) : take(plain); });
+  async function entries(i, at) {                            // files inside a dropped folder, with their paths
+    if (i.isFile) return [{ path: at + i.name, file: await new Promise((y, n) => i.file(y, n)) }];
+    const rd = i.createReader(), all = []; for (;;) { const b = await new Promise((y, n) => rd.readEntries(y, n)); if (!b.length) break; all.push(...b); }
+    return (await Promise.all(all.map(x => entries(x, at + i.name + '/')))).flat();
+  }
+
+  // one point
+  let text = '';
+  let turn = 0;
+  async function one() {
+    const mine = ++turn, say = (t, bad) => { $('pmsg').textContent = t; $('pmsg').className = bad ? 'bad' : ''; };
+    $('copied').textContent = ''; $('pout').hidden = true; $('pmsg').hidden = false; extras('p');
+    const other = $('pfrom').value === 'other', code = $('pcode').value.trim();
+    if (other && !(/^(EPSG\s*:?\s*)?\d{4,6}$/i.test(code) || /\w\s*\[/.test(code))) return say('Enter the EPSG code of the system, such as 24345.');
+    if (!ready) return say('Loading the shift grid…');
+    try {
+      const s = await chosen({ from: $('pfrom').value, via: $('pvia').value, code: $('pcode').value }); if (mine !== turn) return;
+      $('eastl').textContent = s.deg ? 'Longitude (degrees)' : 'Easting (m)'; $('northl').textContent = s.deg ? 'Latitude (degrees)' : 'Northing (m)';
+      $('east').placeholder = s.deg ? 'e.g. 89.638529 or 89 38 18.7' : $('pfrom').value === '5266' ? 'e.g. 214278.263' : ''; $('north').placeholder = s.deg ? 'e.g. 27.491584 or 27 29 29.7' : $('pfrom').value === '5266' ? 'e.g. 3042152.531' : '';
+      if (!$('east').value.trim() || !$('north').value.trim()) return say(s.deg ? 'Enter a longitude and a latitude.' : 'Enter an easting and a northing.');
+      const read = i => { const t = $(i).value; if (s.deg) return D23.deg(t); const v = t.replace(/[,\s]/g, ''); return v && isFinite(v) ? Number(v) : NaN; }, e = read('east'), n = read('north');
+      if (!isFinite(e) || !isFinite(n)) return say(s.deg ? 'Use degrees, such as 27.491584, or degrees minutes seconds, such as 27 29 29.7.' : 'Use numbers only.', 1);
+      const q = (await gis.many(s, [[e, n]]))[0]; if (mine !== turn) return;
+      if (!q) return say(`This point is ${D23.outside(s)}. ${D23.whyOutside(e, n, s)}`, 1);
+      const ll = D23.where(...q); $('pmsg').hidden = true; $('pout').hidden = false;
+      $('oe').textContent = num(q[0]); $('on').textContent = num(q[1]); $('oll').textContent = `${ll[0].toFixed(7)}° N, ${ll[1].toFixed(7)}° E`; text = `${num(q[0])}, ${num(q[1])}`; $('pnote').textContent = D23.about(s, [e, n]).warn.join(' ');
+    } catch (e) { if (mine === turn) say(e.plain ? e.message : 'This point could not be converted.', 1); }
+  }
+  for (const i of ['east', 'north', 'pfrom', 'pvia', 'pcode']) $(i).oninput = one;
+  $('copy').onclick = async () => { try { await navigator.clipboard.writeText(text); $('copied').textContent = 'Copied.'; } catch { $('copied').textContent = 'Copying was blocked. Select the numbers instead.'; } };
+  show(location.hash.slice(1));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),ids=['pfrom','pcode','pvia','east','north'];h?.snapshot?.(()=>({v:ids.map(i=>$(i).value)}));h?.ready?.(d=>d?.v?.forEach((x,i)=>{if(x&&($(ids[i]).tagName==='SELECT'||!$(ids[i]).value)){$(ids[i]).value=x;$(ids[i]).dispatchEvent(new Event('input'))}}))</script>
+</body></html>
