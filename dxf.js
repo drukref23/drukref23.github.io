@@ -82,6 +82,7 @@ globalThis.D23Dxf = (() => {
       case 'HATCH': if (own()) hatch(); break;
       case 'MULTILEADER': case 'MLEADER': multileader(); break;
       case 'INSERT': if (own()) { h.insert(r, find, get, m); h.dot(); } break;
+      case 'ACAD_TABLE': { pt(10); const i = find(11); if (i >= 0 && c[i + 1] === 21) h.vector(i, i + 1, true); h.text(r); h.picture(); h.dot(); break; }      // its cells are drawn by a block that is placed at code 10
       case 'VIEWPORT': case 'ENDSEC': case 'ENDBLK': case 'BLOCK': break;
       default: h.odd(r.type);
     }
@@ -240,14 +241,15 @@ globalThis.D23Dxf = (() => {
   /** prj: text of a .prj file with the same name, if there is one. */
   const flattened = new WeakMap();      // drawings whose regions were already written as polylines, for when the page asks something and converts again
   function convertDxf(u, opt = {}, prj = '') {
-    if (opt.without && trimmed.has(u)) { const t = trimmed.get(u); return without(t); }
+    const may = k => opt.without === true ? k === 'proxy' : !!opt.without?.includes(k);      // what the viewer agreed to leave out: 'proxy' (objects of other programs), 'stray' (objects far from the drawing)
+    if (may('proxy') && trimmed.has(u)) { const t = trimmed.get(u); return without(t); }
     const given = u, { count: outlined = 0 } = flattened.get(u) || {}; if (outlined) u = flattened.get(given).u;
     if (low(u.subarray(0, 14)) === 'AutoCAD Binary') throw fail('This is a binary DXF. In your CAD software, save it as a normal (ASCII) DXF and try again. Nothing was converted.');
     if (low(u.subarray(0, 4)) === 'AC10') throw fail('This is a DWG file with a .dxf name. Save it as DXF first. Nothing was converted.');
     const num = (r, i) => { const v = Number(low(u.subarray(r.s[i], r.e[i]))); if (!isFinite(v)) throw fail(`This DXF file has a value that is not a number (${low(u.subarray(r.s[i], r.e[i])).trim().slice(0, 30)}). Nothing was converted.`); return v; };
 
     // ---- first pass: what is in the drawing, and how each block is used --------
-    const blocks = new Map(), model = { uses: [], pts: [], odd: new Map() }; let labels = 0, dims = 0, entities = 0, geodata = false, xrefs = 0, scaled = 0; const regions = [], proxies = [], classes = [], models = new Map(); let seed = null;
+    const blocks = new Map(), model = { uses: [], pts: [], odd: new Map() }; let labels = 0, dims = 0, entities = 0, geodata = false, xrefs = 0, scaled = 0; const regions = [], proxies = [], classes = [], models = new Map(); let seed = null; const groups = [];      // groups: [from, to, first point, first block use, end of points, end of uses, block or null] of each object
     const paper = n => /^[*$]PAPER_SPACE/.test(n), isModel = n => /^[*$]MODEL_SPACE$/.test(n), nothing = () => { };
     const survey = (into) => ({ point(i, j, m) { const x = num(this.r, i) * (m ? -1 : 1), y = num(this.r, j); into.pts.push([x, y]); }, vector: nothing, turn: nothing, rad: nothing, size: nothing, rough: nothing, line: nothing, dot: nothing, skip: nothing, picture: nothing,
       odd: t => into.odd.set(t, (into.odd.get(t) || 0) + 1), text(r) { let s = ''; r.c.forEach((k, i) => { if (k === 1 || k === 3 || k === 304) s += low(u.subarray(r.s[i], r.e[i])); }); if (/(^|\D)\d{6,7}(\.\d+)?(\D|$)/.test(s)) into.labels = (into.labels || 0) + 1; },
@@ -264,26 +266,28 @@ globalThis.D23Dxf = (() => {
       let h = null;
       if (sec === 'ENTITIES') { const i = r.c.indexOf(67); if (i >= 0 && num(r, i) === 1) return; h = top; if (!/^(VERTEX|SEQEND|ATTRIB|VIEWPORT)$/.test(r.type)) entities++; }
       else if (sec === 'BLOCKS' && cur && !paper(name)) h = isModel(name) ? top : cur.h;
-      if (h) { h.r = r; visit(r, h, num, st); if (r.type === 'REGION') regions.push([r, h === top ? null : cur]); else if (r.type === 'ACAD_PROXY_ENTITY') proxies.push([r, h === top ? null : cur]); }
+      if (h) {
+        const o = h === top ? model : cur, more = /^(VERTEX|ATTRIB|SEQEND)$/.test(r.type), p = o.pts.length, q = o.uses.length; h.r = r; visit(r, h, num, st);
+        if (more && groups.length) { const g = groups.at(-1); g[1] = r.to; g[4] = o.pts.length; g[5] = o.uses.length; } else if (r.type !== 'ENDBLK') groups.push([r.from, r.to, p, q, o.pts.length, o.uses.length, o === model ? null : o]); if (r.type === 'REGION') regions.push([r, h === top ? null : cur]); else if (r.type === 'ACAD_PROXY_ENTITY') proxies.push([r, h === top ? null : cur]); }
     });
     if (!entities && !model.pts.length) throw fail('This drawing has nothing in its model space. Nothing was converted.');
 
     // A block is a symbol (it moves and turns with its insertion point), or holds real coordinates (its contents are converted), or is a piece:
-    // drawn at real coordinates with its base point far away, and then copied or turned. The insertion point of a piece means nothing, and its contents
+    // its shape is far from its base point, and it is copied, turned or scaled. The insertion point of a piece means nothing, and its contents
     // cannot be converted for all copies at once. So each copy moves and turns in one piece around the place where its shape really is.
     const box = (b, seen = new Set()) => {                    // extent of a block's contents, with the blocks inside it
       if (b.box) return b.box; const o = [Infinity, Infinity, -Infinity, -Infinity], add = (x, y) => { o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.max(o[2], x); o[3] = Math.max(o[3], y); };
       if (seen.has(b)) return o; seen.add(b); for (const p of b.pts) add(...p);
-      for (const q of b.uses) { const i = blocks.get(q.name); if (!i) { add(q.x, q.y); continue; } const z = radius(i, seen) * q.k; if (q.unit && z < Infinity && isFinite(box(i, seen)[0])) { const w = box(i, seen); add(w[0] + q.x - i.bx, w[1] + q.y - i.by); add(w[2] + q.x - i.bx, w[3] + q.y - i.by); } else if (z >= AWAY && z < Infinity && !q.many) { for (const p of corners(box(i, seen))) add(...placed(q, i, p)); } else { add(q.x - z, q.y - z); add(q.x + z, q.y + z); } }
+      for (const q of b.uses) { const i = blocks.get(q.name); if (!i) { add(q.x, q.y); continue; } const z = radius(i, seen) * q.k; if (q.unit && z < Infinity && isFinite(box(i, seen)[0])) { const w = box(i, seen); add(w[0] + q.x - i.bx, w[1] + q.y - i.by); add(w[2] + q.x - i.bx, w[3] + q.y - i.by); } else if (z > LARGE && z < Infinity && !q.many) { for (const p of corners(box(i, seen))) add(...placed(q, i, p)); } else { add(q.x - z, q.y - z); add(q.x + z, q.y + z); } }
       return b.box = o;
     };
-    const AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
+    const LARGE = 150, AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
     /** Where a point of block b is when the block is placed as in q. */
     const placed = (q, b, [x, y]) => { const c = Math.cos(q.a || 0), s = Math.sin(q.a || 0), X = (x - b.bx) * (q.sx ?? 1), Y = (y - b.by) * (q.sy ?? 1); return [q.x + (q.m ? -1 : 1) * (X * c - Y * s), q.y + X * s + Y * c]; };
     /** The middle of a placed block, and how far its shape reaches from there. */
     const middle = (q, b) => { const o = box(b), p = placed(q, b, [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2]); return { p, r: Math.max(...corners(o).map(c => { const z = placed(q, b, c); return Math.hypot(z[0] - p[0], z[1] - p[1]); })) }; };
     const radius = (b, seen) => { const o = box(b, seen); return isFinite(o[0]) ? Math.max(...[[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]].map(p => Math.hypot(p[0] - b.bx, p[1] - b.by))) : 0; };
-    const explode = n => fail(`Block "${n}" is used in a way that cannot be converted safely. In your CAD software, explode it, save and try again. Nothing was converted.`);
+    const explode = (n, r = 0) => fail(`Block "${n}" ${r > 500 && r < 1e7 ? `is turned or scaled and its contents are spread over about ${r < 1000 ? Math.round(r * 2 / 100) * 100 + ' m' : Math.round(r * 2 / 1000) + ' km'}, which is too wide to move exactly as one piece` : 'is used in a way that cannot be converted safely'}. In your CAD software, explode it, save and try again. Nothing was converted.`);
     let odd, pts; const pieces = new Set();
     const times = {}; for (const q of [...model.uses, ...[...blocks.values()].flatMap(b => b.uses)]) times[q.name] = (times[q.name] || 0) + 1;
     for (let again = true; again;) {                          // once more when a block turns out to be a piece
@@ -292,10 +296,10 @@ globalThis.D23Dxf = (() => {
     while (work.length) {
       const q = work.pop(), b = blocks.get(q.name); if (!b) { if (q.dim) continue; throw fail(`Block "${q.name}" is used but missing from this drawing. Nothing was converted.`); }
       if (b.xref) { xrefs++; b.mode ||= 'xref'; continue; }
-      const r = radius(b) * q.k, zero = atOrigin(q.x, q.y); let mode = 'symbol'; const piece = () => { if (r < AWAY || !(r < Infinity) || q.many || q.dim) throw explode(q.name); pieces.add(q.name); again = true; };
+      const r = radius(b) * q.k, zero = atOrigin(q.x, q.y); let mode = 'symbol'; const piece = () => { if (!(r < Infinity) || q.many || q.dim) throw explode(q.name); pieces.add(q.name); again = true; };
       if (pieces.has(q.name)) { if (q.many) throw explode(q.name); b.mode = 'piece'; q.at = middle(q, b).p; continue; }
       if (zero && r >= FAR) { if (!q.unit) { piece(); break; } mode = 'world'; } else if (!zero && r > 150 && q.unit && times[q.name] === 1) mode = 'world';    // other large blocks move as one piece, if that is exact enough (see insert)
-      if (mode === 'symbol' && r >= AWAY) { piece(); break; }
+      if (mode === 'symbol' && (r >= AWAY || r > LARGE && !q.many && !q.dim)) { piece(); break; }      // such as a building plan in millimetres, placed at scale 0.001 and turned
       if (b.mode && (b.mode !== mode || mode === 'world' && (b.at.x !== q.x || b.at.y !== q.y))) { piece(); break; }
       const seen = b.mode; b.mode = mode; b.r = Math.max(b.r || 0, r);
       if (mode === 'world') {
@@ -310,7 +314,7 @@ globalThis.D23Dxf = (() => {
     if (odd.has('ACAD_PROXY_ENTITY') && [...odd.keys()].every(t => t === 'ACAD_PROXY_ENTITY' || t === 'REGION')) {      // the only thing in the way: the viewer can choose
       const list = proxies.filter(([, b]) => !b || b.mode === 'world').map(([r]) => r), kinds = new Map(); for (const r of list) { const k = proxy(u, r, classes), id = Object.values(k).join('|'); if (!kinds.has(id)) kinds.set(id, { ...k, n: 0 }); kinds.get(id).n++; }
       const t = { u: null, count: list.length, kinds: [...kinds.values()].sort((a, b) => b.n - a.n) }, by = [...new Set(t.kinds.map(k => k.from).filter(Boolean))].join(', ');
-      if (!opt.without) throw Object.assign(fail(`This drawing has ${many(list.length, 'object', 'objects')} made by ${by || 'another program'} (ACAD_PROXY_ENTITY) that cannot be converted here. Nothing was converted.`), { leave: { count: t.count, by, kinds: t.kinds } });
+      if (!may('proxy')) throw Object.assign(fail(`This drawing has ${many(list.length, 'object', 'objects')} made by ${by || 'another program'} (ACAD_PROXY_ENTITY) that cannot be converted here. Nothing was converted.`), { leave: { id: 'proxy', count: t.count, by, kinds: t.kinds } });
       t.u = leaveOut(u, list); trimmed.set(given, t); return without(t);
     }
     if (odd.has('REGION')) {
@@ -322,11 +326,34 @@ globalThis.D23Dxf = (() => {
 
     const warn = [], notes = [], s = D23.pick(prj, opt, warn, prj ? 'The .prj file' : 'This drawing', () => pts);
     if (s.deg) throw fail('Drawings in latitude and longitude cannot be converted here, because text and symbols have no size in degrees. Choose the grid it is on. Nothing was converted.');
+    const lone = s.inv ? strays() : null;
+    if (lone) {
+      const by = [...new Set(lone.kinds.map(k => `${k.what} on layer "${k.layer}"`))], names = by.slice(0, 4).join(', ') + (by.length > 4 ? ` and ${by.length - 4} more kinds` : ''), one = lone.list.length === 1;
+      if (!may('stray')) throw Object.assign(fail(`${many(lone.list.length, 'object lies', 'objects lie')} far away from the rest of this drawing, ${D23.outside(s)}: ${names}. Nothing was converted.`), { leave: { id: 'stray', count: lone.list.length, kinds: lone.kinds, where: s.name } });
+      const r = convertDxf(leaveOut(u, lone.list), opt, prj); r.left = (r.left || 0) + lone.list.length;
+      r.warn.unshift(`${many(lone.list.length, 'object', 'objects')} far away from the rest ${one ? 'is' : 'are'} NOT in the converted drawing, as you chose: ${names}. Your original drawing still has ${one ? 'it' : 'them'}.`); return r;
+    }
     return D23.using(s, opt, s => write(s));
+
+    /** Objects that cannot be converted because they lie far from Bhutan, when nearly everything else can: often left behind by accident. Null when there are none,
+        or when they are so many that the chosen system is probably wrong. */
+    function strays() {
+      let real = 0, at23 = false; const list = [], mixed = [], out = (x, y) => { if (D23.convert(x, y, s)) return false; at23 = x > 380000 && x < 640000 && y > 100000 && y < 320000; return true; };
+      for (const [from, to, p, q, p1, q1, o] of groups) {
+        if (o && o.mode !== 'world' || p1 === p && q1 === q) continue; const w = o || model, dx = o ? o.at.x - o.bx : 0, dy = o ? o.at.y - o.by : 0; let bad = false; real++;
+        for (let k = p; k < p1 && !bad; k++) bad = out(w.pts[k][0] + dx, w.pts[k][1] + dy);
+        for (let k = q; k < q1 && !bad; k++) { const z = { ...w.uses[k], x: w.uses[k].x + dx, y: w.uses[k].y + dy }, b = blocks.get(z.name); if (!b || z.dim || b.mode === 'world' || b.mode === 'xref') continue; bad = b.mode === 'piece' ? out(...middle(z, b).p) : out(z.x, z.y); }
+        if (bad) { list.push({ from, to }); if (at23) mixed.push(list.at(-1)); }
+      }
+      if (!list.length || list.length > real / 2 || !mixed.length && list.length > Math.max(1, real * .1)) return null;
+      const at = new Map((mixed.length ? mixed : list).map(r => [r.from, r])), kinds = new Map(); walk(u, r => { if (!at.has(r.from)) return; const i = r.c.indexOf(8), k = { what: r.type.toLowerCase(), layer: i < 0 ? '0' : utf.decode(u.subarray(r.s[i], r.e[i])).trim() }, id = k.what + '|' + k.layer; if (!kinds.has(id)) kinds.set(id, { ...k, n: 0 }); kinds.get(id).n++; });
+      if (mixed.length) { const on = [...new Set([...kinds.values()].sort((a, b) => b.n - a.n).map(k => `"${k.layer}"`))]; throw fail(`This drawing mixes two grids. Most of it is in ${s.name}, but ${many(mixed.length, 'object looks', 'objects look')} like DrukRef23 already, on ${on.length === 1 ? 'layer' : 'layers'} ${on.slice(0, 5).join(', ')}${on.length > 5 ? ` and ${on.length - 5} more` : ''}. In your CAD software, move those objects to a drawing of their own, and convert only the old part. Nothing was converted.`); }
+      return { list, kinds: [...kinds.values()].sort((a, b) => b.n - a.n) };
+    }
 
     /** Converts the rest, and says what is missing in the result. */
     function without(t) {
-      const r = convertDxf(t.u, opt, prj), by = [...new Set(t.kinds.map(k => k.from).filter(Boolean))].join(', '); r.left = t.count;
+      const r = convertDxf(t.u, opt, prj), by = [...new Set(t.kinds.map(k => k.from).filter(Boolean))].join(', '); r.left = (r.left || 0) + t.count;
       r.warn.unshift(`${many(t.count, 'object', 'objects')} made by ${by || 'another program'} ${t.count === 1 ? 'is' : 'are'} NOT in the converted drawing, as you chose: ${t.kinds.map(k => `${k.n} ${k.what} on layer "${k.layer}"`).join(', ')}. Your original drawing still has ${t.count === 1 ? 'it' : 'them'}.`);
       return r;
     }
@@ -337,7 +364,7 @@ globalThis.D23Dxf = (() => {
       const room = n => { if (len + n > out.length) { const b = new Uint8Array(Math.max(out.length * 1.5 | 0, len + n + 1024)); b.set(out.subarray(0, len)); out = b; } }, copy = (a, b) => { if (b <= a) return; room(b - a); out.set(u.subarray(a, b), len); len += b - a; };
       const eol = u.indexOf(13) >= 0 && u.indexOf(13) < 400 ? '\r\n' : '\n', edits = [], set = (r, i, t) => edits.push([r.s[i], r.e[i], t]), after = (r, i, t) => { let p = r.e[i]; if (u[p] === 13) p++; if (u[p] === 10) p++; edits.push([p, p, t]); };
       const flush = r => { let p = r.from; edits.sort((a, b) => a[0] - b[0]); for (const [a, b, t] of edits) { copy(p, a); room(t.length); enc(t); p = b; } copy(p, r.to); edits.length = 0; };
-      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, here = null, shown = 0, headAt = -1, head = null;
+      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, placedNow = 0, here = null, shown = 0, headAt = -1, head = null;
       const layer = r => { const i = r.c.indexOf(8); return i < 0 ? '0' : utf.decode(u.subarray(r.s[i], r.e[i])).trim(); };
       const must = (r, x, y) => D23.must(x, y, `${r.type} on layer "${layer(r)}"`);
       const deg = v => (((v % 360) + 360) % 360).toFixed(8);
@@ -363,11 +390,11 @@ globalThis.D23Dxf = (() => {
           if (b.mode === 'piece') {
             const o = this.b, dx = o ? o.at.x - o.bx : 0, dy = o ? o.at.y - o.by : 0, n = o ? back(o) : null, q = { x: num(r, i) * (m ? -1 : 1) + dx, y: num(r, j) + dy, sx: get(41, 1), sy: get(42, 1), a: get(50, 0) * RAD, m }, c = middle(q, b), to = D23.convert(...c.p), title = utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim(); if (!to) throw explode(title);
             here = c.p; const { t, k } = this.frame, move = (x, y) => [to[0] + k * (x * Math.cos(t) - y * Math.sin(t)), to[1] + k * (x * Math.sin(t) + y * Math.cos(t))];
-            let off = 0; for (let e = 0; e < 8; e++) { const x = c.r * Math.cos(e * Math.PI / 4), y = c.r * Math.sin(e * Math.PI / 4), w = D23.convert(c.p[0] + x, c.p[1] + y), v = move(x, y); off = Math.max(off, w ? Math.hypot(v[0] - w[0], v[1] - w[1]) : 9); } if (off > .05) throw explode(title); if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); }
+            let off = 0; for (let e = 0; e < 8; e++) { const x = c.r * Math.cos(e * Math.PI / 4), y = c.r * Math.sin(e * Math.PI / 4), w = D23.convert(c.p[0] + x, c.p[1] + y), v = move(x, y); off = Math.max(off, w ? Math.hypot(v[0] - w[0], v[1] - w[1]) : 9); } if (off > .05) throw explode(title, c.r); if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); }
             const w = move(q.x - c.p[0], q.y - c.p[1]), add = []; set(r, i, ((w[0] - (o ? n[0] - o.bx : 0)) * (m ? -1 : 1)).toFixed(6)); set(r, j, (w[1] - (o ? n[1] - o.by : 0)).toFixed(6));
             for (const g of [41, 42, 43]) { const e = find(g), v = (get(g, 1) * k).toFixed(15); if (e < 0) add.push([g, v]); else set(r, e, v); }      // more digits than elsewhere, because the insertion point can be hundreds of kilometres away
             const e = find(50), v = ((((get(50, 0) + (m ? -t : t) / RAD) % 360) + 360) % 360).toFixed(13); if (e < 0) add.push([50, v]); else set(r, e, v);
-            after(r, find(30) > 0 ? find(30) : j, add.map(([g, v]) => String(g).padStart(3) + eol + v + eol).join('')); count++; turned++; line.push(to); first ??= [`${r.type} on layer "${layer(r)}"`, c.p, to];
+            after(r, find(30) > 0 ? find(30) : j, add.map(([g, v]) => String(g).padStart(3) + eol + v + eol).join('')); count++; Math.hypot(q.x - c.p[0], q.y - c.p[1]) >= AWAY ? turned++ : placedNow++; line.push(to); first ??= [`${r.type} on layer "${layer(r)}"`, c.p, to];
             all[0] = Math.min(all[0], to[0]); all[1] = Math.min(all[1], to[1]); all[2] = Math.max(all[2], to[0]); all[3] = Math.max(all[3], to[1]); return;
           }
           this.point(i, j, m); if (b.mode !== 'symbol') return;
@@ -379,14 +406,20 @@ globalThis.D23Dxf = (() => {
           if (add.length) after(r, last, add.map(([g, v]) => String(g).padStart(3) + eol + v + eol).join(''));
         },
       };
-      /** Where a view looks: kept in place when it does not look at the drawing. */
-      const view = r => { const at = k => [r.c.indexOf(k), r.c.indexOf(k + 10)], [a, b] = at(17), far = a >= 0 && b >= 0 && !atOrigin(num(r, a), num(r, b)), [i, j] = far ? [a, b] : at(12); if (i < 0 || j < 0 || atOrigin(num(r, i), num(r, j))) return; const q = D23.convert(num(r, i), num(r, j)); if (q) { set(r, i, q[0].toFixed(6)); set(r, j, q[1].toFixed(6)); } };
+      /** Where a view looks: its target plus its centre, which is measured from the target and turned with the view. Kept in place when that is not in the drawing. */
+      let tilted = 0; const view = r => {
+        const [C, T, A, D] = r.type === 'VIEW' ? [10, 12, 50, 11] : [12, 17, 51, 16], at = k => r.c.indexOf(k), get = (k, z = 0) => at(k) < 0 ? z : num(r, at(k)), c = [get(C), get(C + 10)], t = [get(T), get(T + 10)], w = get(A) * RAD, cs = Math.cos(w), sn = Math.sin(w), up = get(D + 20, 1);
+        const p = [t[0] + c[0] * cs + c[1] * sn, t[1] - c[0] * sn + c[1] * cs]; if (at(C) < 0 || at(C + 10) < 0 || atOrigin(...p)) return; const q = D23.convert(...p); if (!q) return;
+        if (!(up > 0) || Math.hypot(get(D), get(D + 10)) > 1e-6 * up) return void tilted++;
+        const put = (k, v) => { set(r, at(k), v[0].toFixed(6)); set(r, at(k + 10), v[1].toFixed(6)); }, m = [q[0] - p[0], q[1] - p[1]];
+        if (atOrigin(...c) && at(T) >= 0 && at(T + 10) >= 0) put(T, [t[0] + m[0], t[1] + m[1]]); else put(C, [c[0] + m[0] * cs - m[1] * sn, c[1] + m[0] * sn + m[1] * cs]);
+      };
       let st = {}, start = 0;
       walk(u, (r, sec, name) => {
         if (!start) { copy(0, r.from); start = 1; }
         if (r.type === 'SECTION' && sec === 'HEADER') { headAt = len; head = r; return; }      // written last, when the new extent is known
         if (r.type === 'SECTION' || r.type === 'ENDSEC' || r.type === 'BLOCK' || r.type === 'ENDBLK') { st = {}; return flush(r); }
-        if (r.type === 'VPORT' && sec === 'TABLES' || r.type === 'VIEWPORT') { view(r); return flush(r); }
+        if ((r.type === 'VPORT' || r.type === 'VIEW') && sec === 'TABLES' || r.type === 'VIEWPORT') { view(r); return flush(r); }
         let go = false; h.b = null;
         if (sec === 'ENTITIES') { const i = r.c.indexOf(67); go = !(i >= 0 && num(r, i) === 1); }
         else if (sec === 'BLOCKS' && name && !paper(name)) { const b = blocks.get(name); go = isModel(name) || b.mode === 'world'; if (!isModel(name)) h.b = b; }
@@ -394,13 +427,15 @@ globalThis.D23Dxf = (() => {
         flush(r);
       });
       if (!first) throw fail('This drawing has no coordinates to convert. Nothing was converted.');
+      if (tilted) warn.push(`${many(tilted, 'layout window or saved view looks', 'layout windows or saved views look')} at the drawing from the side and still ${tilted === 1 ? 'looks' : 'look'} at the old place. Set ${tilted === 1 ? 'it' : 'them'} again in your CAD software.`);
       if (head) {
         const tail = out.slice(headAt, len); len = headAt; let v = ''; const r = head;
         r.c.forEach((k, i) => { if (k === 9) v = low(u.subarray(r.s[i], r.e[i])).trim(); else if ((k === 10 || k === 20) && /^\$(EXT|LIM)(MIN|MAX)$/.test(v)) { const old = num(r, i), n = all[(v.endsWith('MAX') ? 2 : 0) + (k === 20 ? 1 : 0)]; if (v.startsWith('$EXT') || Math.abs(old) >= FAR) set(r, i, n.toFixed(6)); } });
         flush(r); room(tail.length); out.set(tail, len); len += tail.length;
       }
-      if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be up to ${Math.ceil(stiffest * 1000)} mm off. For exact edges, explode in your CAD software first.`);
+      if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be about ${Math.ceil(stiffest * 1000)} mm off. For exact edges, explode in your CAD software first.`);
       if (turned) notes.push(`${many(turned, 'copy of a block', 'copies of blocks')} with a far-away insertion point ${turned === 1 ? 'was' : 'were'} moved and turned as one piece, around the place where the shape is. The insertion point is still far away.`);
+      if (placedNow) notes.push(`${many(placedNow, 'large block', 'large blocks')}, such as a building plan, ${placedNow === 1 ? 'was' : 'were'} moved and turned as one piece, around the middle of the shape.`);
       if (labels) warn.push(`${many(labels, 'text item contains', 'text items contain')} numbers that look like coordinates or areas. The words in a drawing are not changed, so correct this yourself.`);
       if (dims) warn.push(`${many(dims, 'dimension was', 'dimensions were')} moved with the drawing. Update in your CAD software if the values must match the new grid.`);
       if (xrefs) warn.push(`This drawing uses ${many(xrefs, 'attached drawing', 'attached drawings')} (xref). Convert each one separately, or it will not line up.`);

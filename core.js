@@ -501,10 +501,9 @@ globalThis.D23 = (() => {
       if (!row.trim()) { out.push(row); return; }
       const c = split(row, S), e = read(c[ce]), nn = read(c[cn]);
       if (!isFinite(e) || !isFinite(nn)) {
-        if (k++ === 0) head = c; else skipped.push(line + 1);
+        const figures = c.filter(x => isFinite(val(x))).length; if (!count && !skipped.length && figures <= (k++ ? 0 : 1)) head = c; else skipped.push(line + 1);      // titles and column names come before the first point
         out.push(row); return;
       }
-      k++;
       const q = must(e, nn, `Row ${line + 1}`), d = src.deg ? 3 : Math.max(3, ...[c[ce], c[cn]].map(s => (String(s).split('.')[1] || '').replace(/\D/g, '').length));
       if (!first) first = [`Row ${line + 1}`, [e, nn], q];
       c[ce] = q[0].toFixed(Math.min(d, 6)); c[cn] = q[1].toFixed(Math.min(d, 6)); dots.push(q); count++;
@@ -518,6 +517,10 @@ globalThis.D23 = (() => {
       notes[0] = `Longitude was read from ${nm(ce)} and latitude from ${nm(cn)}. They now hold the easting and the northing. All other columns are unchanged.`;
       if (head) { const c = [...head]; c[ce] = 'Easting'; c[cn] = 'Northing'; const i = rows.findIndex(r => r.trim()); out[i] = S === ' ' ? head.lead + c.map((x, i) => x + (head.gap[i] || '')).join('') : c.join(S); }
     }
+    // a second pair of coordinates in the same rows, such as the end point of a line, stays in the old system: say so
+    const table = rows.filter(r => r.trim()).map(r => split(r, S)).filter(c => isFinite(read(c[ce])) && isFinite(read(c[cn]))), range = src.deg ? .5 : 30000, more = [];
+    for (let i = 0; i < Math.max(...table.map(c => c.length)); i++) if (i !== ce && i !== cn && table.filter(c => { const v = read(c[i]); return isFinite(v) && (!src.deg || /[.°\s:]/.test(String(c[i]).trim())) && (Math.abs(v - first[1][0]) < range || Math.abs(v - first[1][1]) < range); }).length * 2 > table.length) more.push(nm(i));
+    if (more.length) warn.push(`${more.join(', ')} also ${more.length === 1 ? 'looks' : 'look'} like coordinates but ${more.length === 1 ? 'was' : 'were'} NOT converted. Only one pair in each row is converted. If you need the others, put them in a file of their own.`);
     warn.push(...about(src, first[1]).warn);
     return { from: src, data: new TextEncoder().encode((u8[0] === 0xEF ? '\uFEFF' : '') + out.join(eol).replace(/^\uFEFF/, '')), notes, warn, draw: [], dots, first, areas: [], counts: [['Points', count]] };
   }
