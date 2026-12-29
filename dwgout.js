@@ -24,10 +24,31 @@ globalThis.D23DwgOut = (() => {
     };
     clean(doc.rootDictionary); for (const o of all) clean(o.entryNames ? o : o.xDictionary);
   }
+  /** The numbers inside one arrow note, by level: { note, leaders: [{ v, lines: [v] }] }, where v holds [code, number] in order. */
+  function arrowNote(u, r) {
+    const dec = new TextDecoder('latin1'), val = i => Number(dec.decode(u.subarray(r.s[i], r.e[i]))), out = { note: [], leaders: [] }, level = { 300: ['', 'note'], 302: ['note', 'leader'], 304: ['leader', 'line'], 305: ['line', 'leader'], 303: ['leader', 'note'], 301: ['note', 'end'] }; let at = '';
+    for (let i = 0; i < r.c.length && at !== 'end'; i++) {
+      const k = r.c[i], go = level[k]; if (go && go[0] === at) { if (go[1] === 'leader' && at === 'note') out.leaders.push({ v: [], lines: [] }); if (go[1] === 'line') out.leaders.at(-1).lines.push([]); at = go[1]; continue; }
+      if (!at || k >= 300 && k < 370) continue; (at === 'note' ? out.note : at === 'leader' ? out.leaders.at(-1).v : out.leaders.at(-1).lines.at(-1)).push([k, val(i)]);
+    }
+    return out;
+  }
+  /** The reader of acad-ts loses where an arrow note's line meets the text (it becomes 0,0), and takes the text's angle for degrees. Both are read again here. */
+  function arrowNotes(doc, dxf) {
+    D23Dxf.walk(dxf, (r, sec) => {
+      if (r.type !== 'MULTILEADER' || sec !== 'ENTITIES' && sec !== 'BLOCKS') return; const i = r.c.indexOf(5); if (i < 0) return;
+      const o = doc.getCadObject(parseInt(new TextDecoder().decode(dxf.subarray(r.s[i], r.e[i])).trim(), 16)), c = o?.contextData, a = arrowNote(dxf, r); if (!c || c.leaderRoots.length !== a.leaders.length) return;      // then the check below sees the difference
+      const get = (v, k) => v.find(p => p[0] === k)?.[1], xyz = (v, k) => new AcadTs.XYZ(get(v, k) || 0, get(v, k + 10) || 0, get(v, k + 20) || 0); if (get(a.note, 42) !== undefined) c.textRotation = get(a.note, 42); if (get(a.note, 46) !== undefined) c.blockContentRotation = get(a.note, 46);
+      a.leaders.forEach(({ v, lines }, n) => {
+        const l = c.leaderRoots[n]; l.contentValid = !!get(v, 290); l.unknown = !!get(v, 291); l.connectionPoint = xyz(v, 10); l.direction = xyz(v, 11); l.landingDistance = get(v, 40) || 0; l.leaderIndex = get(v, 90) || 0; if (get(v, 271) !== undefined) l.textAttachmentDirection = get(v, 271);
+        lines.forEach((v, n) => { const q = l.lines[n]; if (!q) return; if (get(v, 91) !== undefined) q.index = get(v, 91); if (get(v, 170) !== undefined) q.pathType = get(v, 170); if (get(v, 171) !== undefined) q.lineWeight = get(v, 171); });
+      });
+    });
+  }
   /** DXF bytes to DWG bytes, in the drawing's own version (R2000 at the lowest; 2010 for 2007, which is written wrongly), or in the version asked for. */
   function write(dxf, version) {
     const T = AcadTs, V = T.ACadVersion, doc = T.DxfReader.readFromStream(dxf, () => { }), v = version ? V[version] : doc.header.version === V.AC1021 ? V.AC1024 : Math.max(doc.header.version, V.AC1015);
-    repair(doc); doc.header.version = v; return T.DwgWriter.writeToBuffer(doc, null, () => { });
+    repair(doc); arrowNotes(doc, dxf); doc.header.version = v; return T.DwgWriter.writeToBuffer(doc, null, () => { });
   }
   /** The objects of a DXF by their handle: type, number of positions, and the positions added up. */
   function list(u) {
@@ -43,7 +64,7 @@ globalThis.D23DwgOut = (() => {
         const v = Number(dec.decode(u.subarray(r.s[i], r.e[i]))); if (c < 20) { x += v; n++; } else { y += v; if (one) break; }
       }
       if (r.type === 'VERTEX') { if (owner) { owner.n++; owner.x += x; owner.y += y; } return; }
-      const o = { t: r.type, n, x, y }; owner = r.type === 'POLYLINE' ? o : null; if (h) m.set(h, o);
+      const o = { t: r.type, n, x, y }; owner = r.type === 'POLYLINE' ? o : null; if (r.type === 'MULTILEADER') { const a = arrowNote(u, r), keep = v => v.filter(([k]) => /^(1[0-35]|2[0-35]|11[0-2]|12[0-2]|42|46)$/.test(k)).map(p => p[1]); o.all = [...keep(a.note), ...a.leaders.flatMap(l => [...keep(l.v), l.v.find(p => p[0] === 40)?.[1] || 0, ...l.lines.flatMap(v => keep(v))])]; } if (h) m.set(h, o);
     });
     return m;
   }
@@ -52,6 +73,7 @@ globalThis.D23DwgOut = (() => {
     const A = list(dxf), B = list(back), near = (p, q, n) => Math.abs(p - q) <= 1e-5 * Math.max(1, n) + 1e-10 * Math.abs(p); let gone = 0, moved = 0, eg = '';
     for (const [h, a] of A) {
       const b = B.get(h); if (!b || b.t !== a.t) { gone++; eg ||= `${a.t} ${h}`; }
+      else if (a.all && (a.all.length !== b.all.length || a.all.some((v, i) => !near(v, b.all[i], 1)))) { moved++; const i = a.all.findIndex((v, i) => !near(v, b.all[i], 1)); eg ||= `${a.t} ${h}: value ${i} ${a.all[i]} / ${b.all[i]}`; }
       else if (b.n !== a.n || !near(a.x, b.x, a.n) || !near(a.y, b.y, a.n)) { moved++; eg ||= `${a.t} ${h}: ${a.n} ${a.x} ${a.y} / ${b.n} ${b.x} ${b.y}`; }
     }
     return gone || moved ? `${gone} missing, ${moved} different, first ${eg}` : '';

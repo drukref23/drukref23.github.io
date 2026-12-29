@@ -252,7 +252,7 @@ globalThis.D23Dxf = (() => {
     const survey = (into) => ({ point(i, j, m) { const x = num(this.r, i) * (m ? -1 : 1), y = num(this.r, j); into.pts.push([x, y]); }, vector: nothing, turn: nothing, rad: nothing, size: nothing, rough: nothing, line: nothing, dot: nothing, skip: nothing, picture: nothing,
       odd: t => into.odd.set(t, (into.odd.get(t) || 0) + 1), text(r) { let s = ''; r.c.forEach((k, i) => { if (k === 1 || k === 3 || k === 304) s += low(u.subarray(r.s[i], r.e[i])); }); if (/(^|\D)\d{6,7}(\.\d+)?(\D|$)/.test(s)) into.labels = (into.labels || 0) + 1; },
       dimension(r) { into.dims = (into.dims || 0) + 1; const i = r.c.indexOf(2); if (i >= 0) into.uses.push({ name: utf.decode(u.subarray(r.s[i], r.e[i])).trim().toUpperCase(), x: 0, y: 0, unit: true, k: 1, dim: true }); },
-      insert(r, find, get, m) { const n = find(2), a = find(10), b = find(20); if (n < 0 || a < 0 || b < 0) return into.odd.set('damaged INSERT', 1); const sx = get(41, 1), sy = get(42, 1); into.uses.push({ name: utf.decode(u.subarray(r.s[n], r.e[n])).trim().toUpperCase(), x: num(r, a) * (m ? -1 : 1), y: num(r, b), k: Math.max(Math.abs(sx), Math.abs(sy)), unit: !m && Math.abs(sx - 1) < 1e-9 && Math.abs(sy - 1) < 1e-9 && Math.abs(get(50, 0) % 360) < 1e-9 && get(70, 1) <= 1 && get(71, 1) <= 1 }); } });
+      insert(r, find, get, m) { const n = find(2), a = find(10), b = find(20); if (n < 0 || a < 0 || b < 0) return into.odd.set('damaged INSERT', 1); const sx = get(41, 1), sy = get(42, 1); into.uses.push({ name: utf.decode(u.subarray(r.s[n], r.e[n])).trim().toUpperCase(), x: num(r, a) * (m ? -1 : 1), y: num(r, b), k: Math.max(Math.abs(sx), Math.abs(sy)), sx, sy, a: get(50, 0) * RAD, m, many: get(70, 1) > 1 || get(71, 1) > 1, unit: !m && Math.abs(sx - 1) < 1e-9 && Math.abs(sy - 1) < 1e-9 && Math.abs(get(50, 0) % 360) < 1e-9 && get(70, 1) <= 1 && get(71, 1) <= 1 }); } });
     const top = survey(model); let cur = null, st = {};
     walk(u, (r, sec, name, val) => {
       if (sec === 'OBJECTS' && r.type === 'GEODATA') geodata = true;
@@ -268,24 +268,35 @@ globalThis.D23Dxf = (() => {
     });
     if (!entities && !model.pts.length) throw fail('This drawing has nothing in its model space. Nothing was converted.');
 
-    // A block is either a symbol (it moves and turns with its insertion point) or holds real coordinates (its contents are converted).
+    // A block is a symbol (it moves and turns with its insertion point), or holds real coordinates (its contents are converted), or is a piece:
+    // drawn at real coordinates with its base point far away, and then copied or turned. The insertion point of a piece means nothing, and its contents
+    // cannot be converted for all copies at once. So each copy moves and turns in one piece around the place where its shape really is.
     const box = (b, seen = new Set()) => {                    // extent of a block's contents, with the blocks inside it
       if (b.box) return b.box; const o = [Infinity, Infinity, -Infinity, -Infinity], add = (x, y) => { o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.max(o[2], x); o[3] = Math.max(o[3], y); };
       if (seen.has(b)) return o; seen.add(b); for (const p of b.pts) add(...p);
-      for (const q of b.uses) { const i = blocks.get(q.name); if (!i) { add(q.x, q.y); continue; } const z = radius(i, seen) * q.k; if (q.unit && z < Infinity && isFinite(box(i, seen)[0])) { const w = box(i, seen); add(w[0] + q.x - i.bx, w[1] + q.y - i.by); add(w[2] + q.x - i.bx, w[3] + q.y - i.by); } else { add(q.x - z, q.y - z); add(q.x + z, q.y + z); } }
+      for (const q of b.uses) { const i = blocks.get(q.name); if (!i) { add(q.x, q.y); continue; } const z = radius(i, seen) * q.k; if (q.unit && z < Infinity && isFinite(box(i, seen)[0])) { const w = box(i, seen); add(w[0] + q.x - i.bx, w[1] + q.y - i.by); add(w[2] + q.x - i.bx, w[3] + q.y - i.by); } else if (z >= AWAY && z < Infinity && !q.many) { for (const p of corners(box(i, seen))) add(...placed(q, i, p)); } else { add(q.x - z, q.y - z); add(q.x + z, q.y + z); } }
       return b.box = o;
     };
+    const AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
+    /** Where a point of block b is when the block is placed as in q. */
+    const placed = (q, b, [x, y]) => { const c = Math.cos(q.a || 0), s = Math.sin(q.a || 0), X = (x - b.bx) * (q.sx ?? 1), Y = (y - b.by) * (q.sy ?? 1); return [q.x + (q.m ? -1 : 1) * (X * c - Y * s), q.y + X * s + Y * c]; };
+    /** The middle of a placed block, and how far its shape reaches from there. */
+    const middle = (q, b) => { const o = box(b), p = placed(q, b, [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2]); return { p, r: Math.max(...corners(o).map(c => { const z = placed(q, b, c); return Math.hypot(z[0] - p[0], z[1] - p[1]); })) }; };
     const radius = (b, seen) => { const o = box(b, seen); return isFinite(o[0]) ? Math.max(...[[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]].map(p => Math.hypot(p[0] - b.bx, p[1] - b.by))) : 0; };
     const explode = n => fail(`Block "${n}" is used in a way that cannot be converted safely. In your CAD software, explode it, save and try again. Nothing was converted.`);
-    const uses = new Map(), work = model.uses.map(q => ({ ...q })), odd = new Map(model.odd), pts = [...model.pts]; labels += model.labels || 0; dims += model.dims || 0;
-    const spots = [...model.uses];
+    let odd, pts; const pieces = new Set();
     const times = {}; for (const q of [...model.uses, ...[...blocks.values()].flatMap(b => b.uses)]) times[q.name] = (times[q.name] || 0) + 1;
+    for (let again = true; again;) {                          // once more when a block turns out to be a piece
+    again = false; for (const b of blocks.values()) { b.mode = ''; b.r = 0; }
+    const work = model.uses.map(q => ({ ...q })), spots = [...work]; odd = new Map(model.odd); pts = [...model.pts]; labels = model.labels || 0; dims = model.dims || 0; xrefs = 0;
     while (work.length) {
       const q = work.pop(), b = blocks.get(q.name); if (!b) { if (q.dim) continue; throw fail(`Block "${q.name}" is used but missing from this drawing. Nothing was converted.`); }
       if (b.xref) { xrefs++; b.mode ||= 'xref'; continue; }
-      const r = radius(b) * q.k, zero = atOrigin(q.x, q.y); let mode = 'symbol';
-      if (zero && r >= FAR) { if (!q.unit) throw explode(q.name); mode = 'world'; } else if (!zero && r > 150 && q.unit && times[q.name] === 1) mode = 'world';    // other large blocks move as one piece, if that is exact enough (see insert)
-      if (b.mode && (b.mode !== mode || mode === 'world' && (b.at.x !== q.x || b.at.y !== q.y))) throw explode(q.name);
+      const r = radius(b) * q.k, zero = atOrigin(q.x, q.y); let mode = 'symbol'; const piece = () => { if (r < AWAY || !(r < Infinity) || q.many || q.dim) throw explode(q.name); pieces.add(q.name); again = true; };
+      if (pieces.has(q.name)) { if (q.many) throw explode(q.name); b.mode = 'piece'; q.at = middle(q, b).p; continue; }
+      if (zero && r >= FAR) { if (!q.unit) { piece(); break; } mode = 'world'; } else if (!zero && r > 150 && q.unit && times[q.name] === 1) mode = 'world';    // other large blocks move as one piece, if that is exact enough (see insert)
+      if (mode === 'symbol' && r >= AWAY) { piece(); break; }
+      if (b.mode && (b.mode !== mode || mode === 'world' && (b.at.x !== q.x || b.at.y !== q.y))) { piece(); break; }
       const seen = b.mode; b.mode = mode; b.r = Math.max(b.r || 0, r);
       if (mode === 'world') {
         b.at = { x: q.x, y: q.y, zero }; if (seen) continue; const dx = q.x - b.bx, dy = q.y - b.by; labels += b.labels || 0; dims += b.dims || 0;
@@ -294,7 +305,8 @@ globalThis.D23Dxf = (() => {
         for (const i of b.uses) { const z = { ...i, x: i.x + dx, y: i.y + dy }; work.push(z); spots.push(z); }
       }
     }
-    for (const q of spots) if (!atOrigin(q.x, q.y) && blocks.get(q.name)?.mode !== 'world') pts.push([q.x, q.y]);
+    if (!again) for (const q of spots) if (q.at) pts.push(q.at); else if (!atOrigin(q.x, q.y) && blocks.get(q.name)?.mode !== 'world') pts.push([q.x, q.y]);
+    }
     if (odd.has('ACAD_PROXY_ENTITY') && [...odd.keys()].every(t => t === 'ACAD_PROXY_ENTITY' || t === 'REGION')) {      // the only thing in the way: the viewer can choose
       const list = proxies.filter(([, b]) => !b || b.mode === 'world').map(([r]) => r), kinds = new Map(); for (const r of list) { const k = proxy(u, r, classes), id = Object.values(k).join('|'); if (!kinds.has(id)) kinds.set(id, { ...k, n: 0 }); kinds.get(id).n++; }
       const t = { u: null, count: list.length, kinds: [...kinds.values()].sort((a, b) => b.n - a.n) }, by = [...new Set(t.kinds.map(k => k.from).filter(Boolean))].join(', ');
@@ -325,7 +337,7 @@ globalThis.D23Dxf = (() => {
       const room = n => { if (len + n > out.length) { const b = new Uint8Array(Math.max(out.length * 1.5 | 0, len + n + 1024)); b.set(out.subarray(0, len)); out = b; } }, copy = (a, b) => { if (b <= a) return; room(b - a); out.set(u.subarray(a, b), len); len += b - a; };
       const eol = u.indexOf(13) >= 0 && u.indexOf(13) < 400 ? '\r\n' : '\n', edits = [], set = (r, i, t) => edits.push([r.s[i], r.e[i], t]), after = (r, i, t) => { let p = r.e[i]; if (u[p] === 13) p++; if (u[p] === 10) p++; edits.push([p, p, t]); };
       const flush = r => { let p = r.from; edits.sort((a, b) => a[0] - b[0]); for (const [a, b, t] of edits) { copy(p, a); room(t.length); enc(t); p = b; } copy(p, r.to); edits.length = 0; };
-      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, here = null, shown = 0, headAt = -1, head = null;
+      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, here = null, shown = 0, headAt = -1, head = null;
       const layer = r => { const i = r.c.indexOf(8); return i < 0 ? '0' : utf.decode(u.subarray(r.s[i], r.e[i])).trim(); };
       const must = (r, x, y) => D23.must(x, y, `${r.type} on layer "${layer(r)}"`);
       const deg = v => (((v % 360) + 360) % 360).toFixed(8);
@@ -348,6 +360,16 @@ globalThis.D23Dxf = (() => {
         insert(r, find, get, m) {
           const b = blocks.get(utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim().toUpperCase()), i = find(10), j = find(20); if (b.mode === 'xref') return;
           if (b.mode === 'world') { const n = back(b), o = this.b; if (b.still) { if (o && (back(o)[0] !== o.at.x || o.new[1] !== o.at.y)) { set(r, i, (n[0] - (o.new[0] - o.bx)).toFixed(6)); set(r, j, (n[1] - (o.new[1] - o.by)).toFixed(6)); } return; } }
+          if (b.mode === 'piece') {
+            const o = this.b, dx = o ? o.at.x - o.bx : 0, dy = o ? o.at.y - o.by : 0, n = o ? back(o) : null, q = { x: num(r, i) * (m ? -1 : 1) + dx, y: num(r, j) + dy, sx: get(41, 1), sy: get(42, 1), a: get(50, 0) * RAD, m }, c = middle(q, b), to = D23.convert(...c.p), title = utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim(); if (!to) throw explode(title);
+            here = c.p; const { t, k } = this.frame, move = (x, y) => [to[0] + k * (x * Math.cos(t) - y * Math.sin(t)), to[1] + k * (x * Math.sin(t) + y * Math.cos(t))];
+            let off = 0; for (let e = 0; e < 8; e++) { const x = c.r * Math.cos(e * Math.PI / 4), y = c.r * Math.sin(e * Math.PI / 4), w = D23.convert(c.p[0] + x, c.p[1] + y), v = move(x, y); off = Math.max(off, w ? Math.hypot(v[0] - w[0], v[1] - w[1]) : 9); } if (off > .05) throw explode(title); if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); }
+            const w = move(q.x - c.p[0], q.y - c.p[1]), add = []; set(r, i, ((w[0] - (o ? n[0] - o.bx : 0)) * (m ? -1 : 1)).toFixed(6)); set(r, j, (w[1] - (o ? n[1] - o.by : 0)).toFixed(6));
+            for (const g of [41, 42, 43]) { const e = find(g), v = (get(g, 1) * k).toFixed(15); if (e < 0) add.push([g, v]); else set(r, e, v); }      // more digits than elsewhere, because the insertion point can be hundreds of kilometres away
+            const e = find(50), v = ((((get(50, 0) + (m ? -t : t) / RAD) % 360) + 360) % 360).toFixed(13); if (e < 0) add.push([50, v]); else set(r, e, v);
+            after(r, find(30) > 0 ? find(30) : j, add.map(([g, v]) => String(g).padStart(3) + eol + v + eol).join('')); count++; turned++; line.push(to); first ??= [`${r.type} on layer "${layer(r)}"`, c.p, to];
+            all[0] = Math.min(all[0], to[0]); all[1] = Math.min(all[1], to[1]); all[2] = Math.max(all[2], to[0]); all[3] = Math.max(all[3], to[1]); return;
+          }
           this.point(i, j, m); if (b.mode !== 'symbol') return;
           const { t, k } = this.frame, big = b.r || 0;
           if (big > 20) { const [x, y] = here, o = must(r, x, y); let off = 0; for (let a = 0; a < 8; a++) { const p = big * Math.cos(a * Math.PI / 4), q = big * Math.sin(a * Math.PI / 4), z = D23.convert(x + p, y + q); off = Math.max(off, !z ? 9 : Math.hypot(o[0] + k * (p * Math.cos(t) - q * Math.sin(t)) - z[0], o[1] + k * (p * Math.sin(t) + q * Math.cos(t)) - z[1])); } if (k && off > .05) throw explode(utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim()); if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); } }
@@ -378,6 +400,7 @@ globalThis.D23Dxf = (() => {
         flush(r); room(tail.length); out.set(tail, len); len += tail.length;
       }
       if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be up to ${Math.ceil(stiffest * 1000)} mm off. For exact edges, explode in your CAD software first.`);
+      if (turned) notes.push(`${many(turned, 'copy of a block', 'copies of blocks')} with a far-away insertion point ${turned === 1 ? 'was' : 'were'} moved and turned as one piece, around the place where the shape is. The insertion point is still far away.`);
       if (labels) warn.push(`${many(labels, 'text item contains', 'text items contain')} numbers that look like coordinates or areas. The words in a drawing are not changed, so correct this yourself.`);
       if (dims) warn.push(`${many(dims, 'dimension was', 'dimensions were')} moved with the drawing. Update in your CAD software if the values must match the new grid.`);
       if (xrefs) warn.push(`This drawing uses ${many(xrefs, 'attached drawing', 'attached drawings')} (xref). Convert each one separately, or it will not line up.`);
