@@ -170,7 +170,8 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <li>Layers, colours, line types, block symbols, hatches and printed sheets are kept. Coordinates change, and turned text, symbols and arcs turn slightly with the new grid.</li>
         <li>Words are not changed. If the drawing has coordinates, areas or grid labels written as text, correct them yourself.</li>
         <li>A block used as a symbol, or a large block used more than once or turned, moves as one piece. If its edges end up more than 5 mm off, the page tells you by how much. Above 50 mm, the file is stopped and you are asked to explode the block.</li>
-        <li>Flat regions become closed polylines with the same corners. Drawings with 3D solids, tables, multileaders or Civil 3D objects are stopped. Explode those objects, save and try again.</li>
+        <li>Flat regions become closed polylines with the same corners. Drawings with 3D solids or tables are stopped. Explode those objects, save and try again.</li>
+        <li>Objects of other programs, such as Civil 3D alignments and labels, cannot be read here. The page lists them and asks you: get a plain drawing from someone with that program (EXPORTTOAUTOCAD in Civil 3D), or convert without them. They are never left out without your answer.</li>
         <li>Drawings must be in metres. A DXF must be a normal (ASCII) one. Binary DXF and DGN cannot be read.</li></ul></div>
       <div><h2>LISCAD project files (.see)</h2><ul>
         <li>The .see file is converted directly. You do not need to export it to XML first, and nothing that XML leaves out is lost: codes, styles, groups, descriptions, texts and terrain models stay in the file.</li>
@@ -218,7 +219,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     raster: { tab: 'Raster', h: 'Convert rasters', hint: '.tif, .img, .asc or .bil', re: /\.(tiff?|img|asc|bil|bip|bsq|flt|jp2|ecw|sid|vrt|dem|hgt|tfw|tifw|tfwx|blw|igw|hdr|clr|stx|ige|rrd|aux|ovr|prj|aux\.xml)$/i, li: ['Add the .tfw, .prj or .hdr too, if the raster has them.', 'Use "Nearest" for land-use classes and codes. "Bilinear" or "Cubic" suit elevation and photos.', 'You get a GeoTIFF inside a ZIP.', 'The first use loads a map engine of about 40 MB.'] },
     csv: { tab: 'CSV', h: 'Convert a list of points', hint: '.csv or .txt', re: /\.(csv|txt)$/i, li: ['Columns for easting and northing, or latitude and longitude. Latitude and longitude become northing and easting.', 'These files never name their projection, so the page detects it or asks you.', 'For a single point, use the "One point" tab.'] },
   };
-  const states = Object.fromEntries(Object.keys(KINDS).map(k => [k, { k, done: [], files: null, asked: new Map(), answers: new Map(), dxf: new Map(), said: null, moved: '', hold: false, opts: { from: 'auto', code: '', via: 'now', resample: 'near' } }]));
+  const states = Object.fromEntries(Object.keys(KINDS).map(k => [k, { k, done: [], files: null, asked: new Map(), answers: new Map(), without: new Set(), dxf: new Map(), said: null, moved: '', hold: false, opts: { from: 'auto', code: '', via: 'now', resample: 'near' } }]));
   let S = states.xml, now = S; const waiting = new Set(), OPTS = ['from', 'code', 'via', 'resample'];      // S: the tab on screen, now: the tab being converted
   /** Shown while files are converted: how a survey works, in two scenes that take turns (each conversion starts with the other one).
       Total station: it aims at the prism on each corner, light goes there and back (angle and distance), the point is plotted, and the parcel is drawn.
@@ -405,7 +406,8 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 
   const goOn = () => { if (job?.stopped) throw new Error('stopped'); };
   const stamp = n => n.replace(/\.[^.]+$/, '').split('/').pop() + '_DrukRef23';
-  /** my: the tab. my.asked and my.answers: files that do not name their projection, what was asked, and the key chosen. */
+  /** my: the tab. my.asked and my.answers: files that do not name their projection, what was asked, and the key chosen.
+      my.without: drawings to convert without the objects of other programs in them, because the viewer said so. */
   async function convertAll(files, opt, kept, my) {
     const { asked, answers } = my;
     const all = [], out = [], used = new Set([...kept.values()].map(d => d.base));
@@ -416,7 +418,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     const run = async (name, key, f) => {
       if (kept.has(key)) return void out.push(kept.get(key));  // unchanged since the last answer
       status(`Converting ${name}…`, '', my); await drawn(); goOn();
-      let hit; try { const r = await f({ ...opt, confirm: true, label: name, found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
+      let hit; try { const r = await f({ ...opt, confirm: true, label: name, without: my.without.has(key), found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, leave: e.leave, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
     const shp = new Map(), rest = [], gdbs = new Map(), rasters = [], left = [], shpStems = new Set(all.filter(f => /\.shp$/i.test(f[0])).map(f => f[0].slice(0, -4).toLowerCase()));
     for (const [n, b] of all) { const m = /^((?:.*\/)?[^/]+\.gdb)\/([^/]+)$/i.exec(n); if (m) { if (!/\.lock$/i.test(m[2])) { if (!gdbs.has(m[1])) gdbs.set(m[1], []); gdbs.get(m[1]).push([m[2], b]); } } else if (/\.(tiff?|img|asc|bil|bip|bsq|flt)$/i.test(n)) rasters.push({ n, b, side: [] }); else left.push([n, b]); }
     for (const f of left) {                                  // a raster's own .tfw, .prj, .hdr and .aux.xml go with it
@@ -470,7 +472,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       const moved = many ? `You added more than one type. Each is in its own tab: ${Object.keys(KINDS).filter(k => groups.has(k)).map(k => KINDS[k].tab).join(', ')}. Press OK in each one.` : k !== my.k ? `Moved here from "${KINDS[my.k].tab}", because that is not the type of this file.` : '';
       for (const [g, at] of groups) {
         const to = states[g]; if (to !== from) to.opts = { ...to.opts, from: from.opts.from, code: from.opts.code, via: from.opts.via };
-        to.moved = moved; to.asked.clear(); to.answers.clear(); to.dxf.clear(); to.files = at.map(i => fs[i]); hold(to);
+        to.moved = moved; to.asked.clear(); to.answers.clear(); to.without.clear(); to.dxf.clear(); to.files = at.map(i => fs[i]); hold(to);
       }
       if (k !== from.k) go(k); if (S === states[k]) { render(); $('ok').focus(); }
       return;
@@ -486,10 +488,11 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     try {
       const read = []; for (const f of fs) read.push([f.path || f.file?.webkitRelativePath || f.webkitRelativePath || f.name, new Uint8Array(await (f.file || f).arrayBuffer())]);
       const done = my.done = await convertAll(read, { src, via: my.opts.via }, kept, my);
-      const good = done.filter(d => !d.error).length, wait = done.filter(d => d.ask).length, bad = done.length - good - wait;
+      const good = done.filter(d => !d.error).length, wait = done.filter(d => d.ask).length, choose = done.filter(d => d.leave).length, bad = done.length - good - wait - choose, left = done.reduce((n, d) => n + (d.left || 0), 0), rest = `${good ? ' ' + good + ' converted.' : ''}${bad ? ' ' + bad + ' not converted.' : ''}`;
       if (!done.length) status('No files to convert were found.', 'bad', my);
-      else if (wait) status(`${wait === 1 ? 'One file does not name its projection.' : wait + ' files do not name their projection.'} Choose it in the results to continue.${good ? ' ' + good + ' converted.' : ''}${bad ? ' ' + bad + ' not converted.' : ''}`, '', my);
-      else status(bad ? `${good} converted, ${bad} not converted. See the reason beside each one.` : `${good === 1 ? 'Converted' : good + ' files converted'}. ${done.some(d => d.kept) ? 'Some layers were already in DrukRef23. See the list beside each file.' : 'Every coordinate was converted.'}`, bad ? 'bad' : 'good', my);
+      else if (wait) status(`${wait === 1 ? 'One file does not name its projection.' : wait + ' files do not name their projection.'} Choose it in the results to continue.${choose ? ` ${choose === 1 ? 'One drawing also needs' : choose + ' drawings also need'} your choice.` : ''}${rest}`, '', my);
+      else if (choose) status(`${choose === 1 ? 'One drawing has objects' : choose + ' drawings have objects'} that cannot be converted. Choose in the results what to do.${rest}`, '', my);
+      else status(bad ? `${good} converted, ${bad} not converted. See the reason beside each one.` : `${good === 1 ? 'Converted' : good + ' files converted'}. ${done.some(d => d.kept) ? 'Some layers were already in DrukRef23. See the list beside each file.' : left ? `${left} ${left === 1 ? 'object was' : 'objects were'} left out, as you chose.` : 'Every coordinate was converted.'}`, bad ? 'bad' : 'good', my);
     } catch (e) { my.done = []; status('The files could not be read. Close them in other programs and try again.', 'bad', my); }
     end();
   }
@@ -504,10 +507,21 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       <div class="opts">${opts.map(([k, name, at, on]) => `<label><input type="radio" name="ask${i}" value="${k}"${on ? ' checked' : ''}><span>${esc(name)}${at ? `<span class="small">${at}</span>` : ''}</span></label>`).join('')}</div>
       ${n > 1 ? `<label><input type="checkbox"> Use this for all ${n} files that are waiting</label>` : ''}<div class="row"><button class="pri" data-go${best ? '' : ' disabled'}>Convert with this projection</button></div></fieldset>`;
   }
+  /** The choice shown for a drawing with objects of another program, such as Civil 3D. They are never left out without this answer. */
+  function leaving(d, i) {
+    const { count, by, kinds } = d.leave, name = by || 'another program', one = count === 1, drawn = kinds.some(k => k.picture === 'drawn'), hollow = kinds.some(k => k.picture !== 'drawn');
+    return `<fieldset class="ask" data-i="${i}"><legend>${one ? 'One object' : count + ' objects'} cannot be converted</legend><p>This drawing has ${one ? 'an object' : count + ' objects'} made by <b>${esc(name)}</b>. Only that program can read ${one ? 'it' : 'them'}. Nothing has been converted yet.</p>
+      <div class="scroll"><table><thead><tr><th>Object</th><th>Layer</th><th>How many</th></tr></thead><tbody>${kinds.map(k => `<tr><td class="name">${esc(k.what[0].toUpperCase() + k.what.slice(1))}</td><td class="name">${esc(k.layer)}</td><td>${k.n}</td></tr>`).join('')}</tbody></table></div>
+      ${hollow ? `<p class="small">${drawn ? 'For some of them the' : 'The'} file holds no real shape, at most a box with a name in it. EXPLODE in plain AutoCAD does not work on these.</p>` : ''}${drawn ? '<p class="small">Some of them have a stored picture of their shape. If you need them, open the drawing in AutoCAD, use EXPLODE to turn them into plain lines and text, save, and add it here again.</p>' : ''}
+      <p><b>If you need ${one ? 'it' : 'them'}:</b> ask whoever has ${esc(name)} to ${/civil 3d/i.test(name) ? 'open the drawing there, run EXPORTTOAUTOCAD' : 'export it as a plain AutoCAD drawing'}, and send you the new file. Then add that file here.</p>
+      <p><b>If you do not:</b> continue. Everything else is converted, ${one ? 'this object is' : `these ${count} are`} missing from the new drawing, and the result says so.</p>
+      <div class="row"><button class="pri" data-without>Convert without ${one ? 'this object' : `these ${count} objects`}</button></div></fieldset>`;
+  }
   $('list').addEventListener('change', e => { const b = e.target.closest('.ask'); if (b) b.querySelector('[data-go]').disabled = !b.querySelector('[type=radio]:checked'); });
   $('list').addEventListener('click', e => {
     if (busy) return;
-    const redo = e.target.closest('[data-again]'), go = e.target.closest('[data-go]');
+    const redo = e.target.closest('[data-again]'), go = e.target.closest('[data-go]'), cut = e.target.closest('[data-without]');
+    if (cut) { const d = S.done[cut.closest('.ask').dataset.i]; S.without.add(d.key); cut.disabled = true; return take(S.files, [d.key]); }
     if (redo) { const i = redo.dataset.again, d = S.done[i]; S.answers.delete(d.key); S.done = S.done.map(x => x === d ? { name: d.name, key: d.key, ask: true, error: '-' } : x); status('Choose the projection in the results.'); render(); return $('list').querySelector(`.ask[data-i="${i}"] input`)?.focus(); }
     if (!go) return;
     const b = go.closest('.ask'), k = b.querySelector('[type=radio]:checked')?.value, d = S.done[b.dataset.i]; if (!k) return;
@@ -522,9 +536,10 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     $('list').innerHTML = done.map((d, i) => {
       const redo = (answers.has(d.key) || d.detected) && $('from').value === 'auto' ? `<div class="row"><button data-again="${i}">Change the projection</button></div>` : '';
       if (d.ask) return `<div class="item"><h3 class="name">${esc(d.name)}</h3>${question(d, i)}</div>`;
+      if (d.leave) return `<div class="item"><h3 class="name">${esc(d.name)}</h3>${leaving(d, i)}</div>`;
       if (d.error) return `<div class="item"><h3 class="name">${esc(d.name)}</h3><p class="bad"><b>Not converted.</b> ${esc(d.error)}</p>${redo}</div>`;
       const ll = D23.where(...d.first[2]), g = d.from.deg, u = v => g ? num(v, 7) + '°' : num(v);
-      return `<div class="item"><h3 class="name">${esc(d.name)}</h3><p><b class="good">${d.kept ? 'Converted, except the layers already in DrukRef23.' : 'Fully converted.'}</b> ${d.counts.map(c => `${esc(c[0])}: ${c[1].toLocaleString('en-US')}`).join(', ')}</p>
+      return `<div class="item"><h3 class="name">${esc(d.name)}</h3><p><b class="${d.left ? 'bad' : 'good'}">${d.left ? `Converted without ${d.left} ${d.left === 1 ? 'object' : 'objects'}.` : d.kept ? 'Converted, except the layers already in DrukRef23.' : 'Fully converted.'}</b> ${d.counts.map(c => `${esc(c[0])}: ${c[1].toLocaleString('en-US')}`).join(', ')}</p>
       ${d.image ? `<img class="pic" src="${d.url ??= URL.createObjectURL(new Blob([d.image], { type: 'image/png' }))}" alt="Preview of the converted raster">` : `<canvas class="plot" data-i="${i}" role="img" aria-label="Drawing of the converted data"></canvas>`}
       <div class="scroll"><table><thead><tr><th>${esc(d.first[0])}</th><th>Easting${g ? ' or longitude' : ''}</th><th>Northing${g ? ' or latitude' : ''}</th></tr></thead><tbody><tr><td class="name">${esc(d.from.name)}</td><td>${u(d.first[1][0])}</td><td>${u(d.first[1][1])}</td></tr><tr><td>DrukRef23</td><td>${num(d.first[2][0])}</td><td>${num(d.first[2][1])}</td></tr></tbody></table></div>
       <p class="small">Location: ${ll[0].toFixed(5)}° N, ${ll[1].toFixed(5)}° E. Check that this is the right place.</p>${redo}
@@ -582,7 +597,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     job.stopped = true; showStatus(); [...job.ends].forEach(f => f()); if (waits.size) stopEngine('stopped');
   };
   $('ok').onclick = () => { if (!S.hold) return; if (S.opts.from === 'other' && !S.opts.code.trim()) { status('Enter the EPSG code or .prj text first, then press OK.', 'bad'); return $('code').focus(); } take(S.files); };
-  $('unpick').onclick = $('clear').onclick = () => { S.done = []; S.files = null; S.hold = false; S.moved = ''; waiting.delete(S); S.asked.clear(); S.answers.clear(); S.dxf.clear(); $('pick').value = ''; status('Ready.', 'good'); render(); };
+  $('unpick').onclick = $('clear').onclick = () => { S.done = []; S.files = null; S.hold = false; S.moved = ''; waiting.delete(S); S.asked.clear(); S.answers.clear(); S.without.clear(); S.dxf.clear(); $('pick').value = ''; status('Ready.', 'good'); render(); };
   $('pick').onchange = e => { const f = [...e.target.files]; e.target.value = ''; take(f); };
   $('folder').onclick = () => $('pickdir').click(); $('pickdir').onchange = $('pick').onchange;
   for (const i of ['from', 'via', 'code', 'resample']) $(i).onchange = () => { extras(''); for (const o of OPTS) S.opts[o] = $(o).value; if ($('from').value === 'other' && !$('code').value.trim()) return void (i === 'from' && $('code').focus()); if (S.files) { hold(S); render(); } };  // a new choice: the same files wait for OK again

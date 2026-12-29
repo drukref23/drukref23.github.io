@@ -209,16 +209,45 @@ globalThis.D23Dxf = (() => {
     return { u: out.subarray(0, len), count };
   }
 
+  // ---- objects of other programs (proxies) -------------------------------------
+  // Civil 3D and similar programs add their own objects. Other software only sees a "proxy": hidden data that no one else can read, and sometimes a picture.
+  // Often the picture is just a box with the name of the object in it, which must never be converted as if it were the real shape.
+  // So a drawing with proxies stops with a list of them, and they are left out only when the viewer says so (opt.without).
+
+  /** What a proxy is, for the viewer: { what, from, layer, picture: 'drawn', 'box' (a stand-in) or 'none' }. classes: the CLASSES section in order. */
+  function proxy(u, r, classes) {
+    const text = i => utf.decode(u.subarray(r.s[i], r.e[i])).trim(), val = c => { const i = r.c.indexOf(c); return i < 0 ? '' : text(i); }, k = classes[Number(val(91)) - 500] || ['', '', ''];
+    let i = r.c.findIndex((c, i) => (c === 160 || c === 92) && r.c[i + 1] === 310), hex = ''; if (i > 0) while (r.c[++i] === 310) hex += text(i);
+    const b = new Uint8Array(hex.length >> 1); for (let j = 0; j < b.length; j++) b[j] = parseInt(hex.slice(2 * j, 2 * j + 2), 16);
+    const v = new DataView(b.buffer); let p = 8, shapes = 0, box = false;
+    while (p + 8 <= b.length) {                              // parts of the picture: size, type, content
+      const size = v.getInt32(p, true), type = v.getInt32(p + 4, true); if (size < 8 || p + size > b.length) { shapes++; break; }
+      if (type >= 2 && type <= 13 || type >= 32 && type <= 33 || type === 36 || type === 38) shapes++;
+      if (type === 10 || type === 11 || type === 36 || type === 38) { const s = low(b.subarray(p + 8, p + size)).replace(/\0/g, ''); if (k[1] ? s.includes(k[1]) : /[A-Z]\w*Db[A-Z]\w+/.test(s)) box = true; }
+      p += size;
+    }
+    const from = (/Product Desc:\s*([^|]*)/i.exec(k[2]) || [])[1]?.trim() || k[2].split('|')[0] || '', what = (k[0] || 'unknown object').replace(/^A[A-Z]CC?_|^AEC_/, '').replace(/_/g, ' ').toLowerCase().replace(/ label(ing| group)$/, ' labels').replace(' staequ', ' station equation').replace(' vageompoint', ' vertical geometry point').replace(' geompoint', ' geometry point').replace(' designspeed', ' design speed');
+    return { what, from, layer: val(8) || '0', picture: box ? 'box' : shapes ? 'drawn' : 'none' };
+  }
+  /** The same drawing without these records. The given bytes stay as they are, because the page may convert them again. */
+  function leaveOut(u, list) {
+    const out = new Uint8Array(u.length - list.reduce((n, r) => n + r.to - r.from, 0)); let p = 0, len = 0;
+    for (const r of [...list].sort((a, b) => a.from - b.from)) { out.set(u.subarray(p, r.from), len); len += r.from - p; p = r.to; }
+    out.set(u.subarray(p), len); return out;
+  }
+  const trimmed = new WeakMap();      // drawings that were already made without their proxies, for when the page asks something and converts again
+
   /** prj: text of a .prj file with the same name, if there is one. */
   const flattened = new WeakMap();      // drawings whose regions were already written as polylines, for when the page asks something and converts again
   function convertDxf(u, opt = {}, prj = '') {
+    if (opt.without && trimmed.has(u)) { const t = trimmed.get(u); return without(t); }
     const given = u, { count: outlined = 0 } = flattened.get(u) || {}; if (outlined) u = flattened.get(given).u;
     if (low(u.subarray(0, 14)) === 'AutoCAD Binary') throw fail('This is a binary DXF. In your CAD software, save it as a normal (ASCII) DXF and try again. Nothing was converted.');
     if (low(u.subarray(0, 4)) === 'AC10') throw fail('This is a DWG file with a .dxf name. Save it as DXF first. Nothing was converted.');
     const num = (r, i) => { const v = Number(low(u.subarray(r.s[i], r.e[i]))); if (!isFinite(v)) throw fail(`This DXF file has a value that is not a number (${low(u.subarray(r.s[i], r.e[i])).trim().slice(0, 30)}). Nothing was converted.`); return v; };
 
     // ---- first pass: what is in the drawing, and how each block is used --------
-    const blocks = new Map(), model = { uses: [], pts: [], odd: new Map() }; let labels = 0, dims = 0, entities = 0, geodata = false, xrefs = 0, scaled = 0; const regions = [], models = new Map(); let seed = null;
+    const blocks = new Map(), model = { uses: [], pts: [], odd: new Map() }; let labels = 0, dims = 0, entities = 0, geodata = false, xrefs = 0, scaled = 0; const regions = [], proxies = [], classes = [], models = new Map(); let seed = null;
     const paper = n => /^[*$]PAPER_SPACE/.test(n), isModel = n => /^[*$]MODEL_SPACE$/.test(n), nothing = () => { };
     const survey = (into) => ({ point(i, j, m) { const x = num(this.r, i) * (m ? -1 : 1), y = num(this.r, j); into.pts.push([x, y]); }, vector: nothing, turn: nothing, rad: nothing, size: nothing, rough: nothing, line: nothing, dot: nothing, skip: nothing, picture: nothing,
       odd: t => into.odd.set(t, (into.odd.get(t) || 0) + 1), text(r) { let s = ''; r.c.forEach((k, i) => { if (k === 1 || k === 3 || k === 304) s += low(u.subarray(r.s[i], r.e[i])); }); if (/(^|\D)\d{6,7}(\.\d+)?(\D|$)/.test(s)) into.labels = (into.labels || 0) + 1; },
@@ -227,6 +256,7 @@ globalThis.D23Dxf = (() => {
     const top = survey(model); let cur = null, st = {};
     walk(u, (r, sec, name, val) => {
       if (sec === 'OBJECTS' && r.type === 'GEODATA') geodata = true;
+      if (sec === 'CLASSES' && r.type === 'CLASS') { classes.push([val(r, 1), val(r, 2), val(r, 3)]); return; }
       if (sec === 'OBJECTS' && /^ACDB_MLEADEROBJECTCONTEXTDATA/.test(r.type)) scaled++;
       if (sec === 'BLOCKS' && r.type === 'BLOCK') { const g = k => { const i = r.c.indexOf(k); return i < 0 ? 0 : num(r, i); }; cur = { name, bx: g(10), by: g(20), xref: !!(g(70) & 4), uses: [], pts: [], odd: new Map(), mode: '' }; cur.h = survey(cur); st = {}; blocks.set(name, cur); return; }
       if (r.type === 'SECTION' || r.type === 'ENDSEC') { st = {}; if (sec === 'HEADER' && r.type === 'SECTION') { const i = r.c.findIndex((c, k) => c === 9 && low(u.subarray(r.s[k], r.e[k])).trim() === '$HANDSEED'); if (i >= 0 && r.c[i + 1] === 5) seed = [r, i + 1]; } return; }
@@ -234,7 +264,7 @@ globalThis.D23Dxf = (() => {
       let h = null;
       if (sec === 'ENTITIES') { const i = r.c.indexOf(67); if (i >= 0 && num(r, i) === 1) return; h = top; if (!/^(VERTEX|SEQEND|ATTRIB|VIEWPORT)$/.test(r.type)) entities++; }
       else if (sec === 'BLOCKS' && cur && !paper(name)) h = isModel(name) ? top : cur.h;
-      if (h) { h.r = r; visit(r, h, num, st); if (r.type === 'REGION') regions.push([r, h === top ? null : cur]); }
+      if (h) { h.r = r; visit(r, h, num, st); if (r.type === 'REGION') regions.push([r, h === top ? null : cur]); else if (r.type === 'ACAD_PROXY_ENTITY') proxies.push([r, h === top ? null : cur]); }
     });
     if (!entities && !model.pts.length) throw fail('This drawing has nothing in its model space. Nothing was converted.');
 
@@ -265,6 +295,12 @@ globalThis.D23Dxf = (() => {
       }
     }
     for (const q of spots) if (!atOrigin(q.x, q.y) && blocks.get(q.name)?.mode !== 'world') pts.push([q.x, q.y]);
+    if (odd.has('ACAD_PROXY_ENTITY') && [...odd.keys()].every(t => t === 'ACAD_PROXY_ENTITY' || t === 'REGION')) {      // the only thing in the way: the viewer can choose
+      const list = proxies.filter(([, b]) => !b || b.mode === 'world').map(([r]) => r), kinds = new Map(); for (const r of list) { const k = proxy(u, r, classes), id = Object.values(k).join('|'); if (!kinds.has(id)) kinds.set(id, { ...k, n: 0 }); kinds.get(id).n++; }
+      const t = { u: null, count: list.length, kinds: [...kinds.values()].sort((a, b) => b.n - a.n) }, by = [...new Set(t.kinds.map(k => k.from).filter(Boolean))].join(', ');
+      if (!opt.without) throw Object.assign(fail(`This drawing has ${many(list.length, 'object', 'objects')} made by ${by || 'another program'} (ACAD_PROXY_ENTITY) that cannot be converted here. Nothing was converted.`), { leave: { count: t.count, by, kinds: t.kinds } });
+      t.u = leaveOut(u, list); trimmed.set(given, t); return without(t);
+    }
     if (odd.has('REGION')) {
       odd.delete('REGION');
       if (!odd.size) { const f = flatten(u, regions.filter(([, b]) => !b || b.mode === 'world').map(([r]) => r), models, seed); flattened.set(given, f); return convertDxf(given, opt, prj); }
@@ -275,6 +311,13 @@ globalThis.D23Dxf = (() => {
     const warn = [], notes = [], s = D23.pick(prj, opt, warn, prj ? 'The .prj file' : 'This drawing', () => pts);
     if (s.deg) throw fail('Drawings in latitude and longitude cannot be converted here, because text and symbols have no size in degrees. Choose the grid it is on. Nothing was converted.');
     return D23.using(s, opt, s => write(s));
+
+    /** Converts the rest, and says what is missing in the result. */
+    function without(t) {
+      const r = convertDxf(t.u, opt, prj), by = [...new Set(t.kinds.map(k => k.from).filter(Boolean))].join(', '); r.left = t.count;
+      r.warn.unshift(`${many(t.count, 'object', 'objects')} made by ${by || 'another program'} ${t.count === 1 ? 'is' : 'are'} NOT in the converted drawing, as you chose: ${t.kinds.map(k => `${k.n} ${k.what} on layer "${k.layer}"`).join(', ')}. Your original drawing still has ${t.count === 1 ? 'it' : 'them'}.`);
+      return r;
+    }
 
     // ---- second pass: write the new file ---------------------------------------
     function write(src) {
