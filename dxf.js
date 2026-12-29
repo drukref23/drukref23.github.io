@@ -241,7 +241,7 @@ globalThis.D23Dxf = (() => {
   /** prj: text of a .prj file with the same name, if there is one. */
   const flattened = new WeakMap();      // drawings whose regions were already written as polylines, for when the page asks something and converts again
   function convertDxf(u, opt = {}, prj = '') {
-    const may = k => opt.without === true ? k === 'proxy' : !!opt.without?.includes(k);      // what the viewer agreed to leave out: 'proxy' (objects of other programs), 'stray' (objects far from the drawing)
+    const may = k => opt.without === true ? k === 'proxy' : !!opt.without?.includes(k);      // what the viewer agreed to leave out: 'proxy' (objects of other programs), 'stray' (objects far from the drawing). 'wide' leaves nothing out: large blocks may be more than LIMIT off
     if (may('proxy') && trimmed.has(u)) { const t = trimmed.get(u); return without(t); }
     const given = u, { count: outlined = 0 } = flattened.get(u) || {}; if (outlined) u = flattened.get(given).u;
     if (low(u.subarray(0, 14)) === 'AutoCAD Binary') throw fail('This is a binary DXF. In your CAD software, save it as a normal (ASCII) DXF and try again. Nothing was converted.');
@@ -281,9 +281,13 @@ globalThis.D23Dxf = (() => {
       for (const q of b.uses) { const i = blocks.get(q.name); if (!i) { add(q.x, q.y); continue; } const z = radius(i, seen) * q.k; if (q.unit && z < Infinity && isFinite(box(i, seen)[0])) { const w = box(i, seen); add(w[0] + q.x - i.bx, w[1] + q.y - i.by); add(w[2] + q.x - i.bx, w[3] + q.y - i.by); } else if (z > LARGE && z < Infinity && !q.many) { for (const p of corners(box(i, seen))) add(...placed(q, i, p)); } else { add(q.x - z, q.y - z); add(q.x + z, q.y + z); } }
       return b.box = o;
     };
-    const LARGE = 150, AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
+    const LIMIT = .1, WORST = 1, LARGE = 150, AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
     /** Where a point of block b is when the block is placed as in q. */
     const placed = (q, b, [x, y]) => { const c = Math.cos(q.a || 0), s = Math.sin(q.a || 0), X = (x - b.bx) * (q.sx ?? 1), Y = (y - b.by) * (q.sy ?? 1); return [q.x + (q.m ? -1 : 1) * (X * c - Y * s), q.y + X * s + Y * c]; };
+    /** Points all along the outside of a placed block, and of the last row and column of an array. */
+    const rim = (q, b) => { const o = box(b), z = [], c = Math.cos(q.a || 0), s = Math.sin(q.a || 0); if (!isFinite(o[0])) return z; for (let i = 0; i <= 8; i++) { const x = o[0] + (o[2] - o[0]) * i / 8, y = o[1] + (o[3] - o[1]) * i / 8; z.push([x, o[1]], [x, o[3]], [o[0], y], [o[2], y]); } const at = z.map(p => placed(q, b, p)); return q.dx || q.dy ? [[0, 0], [q.dx, 0], [0, q.dy], [q.dx, q.dy]].flatMap(([X, Y]) => at.map(p => [p[0] + (q.m ? -1 : 1) * (X * c - Y * s), p[1] + X * s + Y * c])) : at; };
+    /** The largest distance between where points come when they move as one piece, and their exact place. x, y: what the points are measured from. */
+    const drift = (pts, move, x, y) => { let off = 0; for (const p of pts) { const w = D23.convert(x + p[0], y + p[1]), v = move(...p); off = Math.max(off, w ? Math.hypot(v[0] - w[0], v[1] - w[1]) : 9); } return off; };
     /** The middle of a placed block, and how far its shape reaches from there. */
     const middle = (q, b) => { const o = box(b), p = placed(q, b, [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2]); return { p, r: Math.max(...corners(o).map(c => { const z = placed(q, b, c); return Math.hypot(z[0] - p[0], z[1] - p[1]); })) }; };
     const radius = (b, seen) => { const o = box(b, seen); return isFinite(o[0]) ? Math.max(...[[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]].map(p => Math.hypot(p[0] - b.bx, p[1] - b.by))) : 0; };
@@ -364,8 +368,10 @@ globalThis.D23Dxf = (() => {
       const room = n => { if (len + n > out.length) { const b = new Uint8Array(Math.max(out.length * 1.5 | 0, len + n + 1024)); b.set(out.subarray(0, len)); out = b; } }, copy = (a, b) => { if (b <= a) return; room(b - a); out.set(u.subarray(a, b), len); len += b - a; };
       const eol = u.indexOf(13) >= 0 && u.indexOf(13) < 400 ? '\r\n' : '\n', edits = [], set = (r, i, t) => edits.push([r.s[i], r.e[i], t]), after = (r, i, t) => { let p = r.e[i]; if (u[p] === 13) p++; if (u[p] === 10) p++; edits.push([p, p, t]); };
       const flush = r => { let p = r.from; edits.sort((a, b) => a[0] - b[0]); for (const [a, b, t] of edits) { copy(p, a); room(t.length); enc(t); p = b; } copy(p, r.to); edits.length = 0; };
-      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, placedNow = 0, here = null, shown = 0, headAt = -1, head = null;
+      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, placedNow = 0, wide = new Map(), here = null, shown = 0, headAt = -1, head = null;
       const layer = r => { const i = r.c.indexOf(8); return i < 0 ? '0' : utf.decode(u.subarray(r.s[i], r.e[i])).trim(); };
+      /** Notes how far the edges of a block that moves as one piece can be from their exact place. */
+      const rigid = (r, title, off) => { if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); } if (off > LIMIT) { const k = title + '|' + layer(r), z = wide.get(k); if (z) { z.n++; z.off = Math.max(z.off, off); } else wide.set(k, { name: title, layer: layer(r), n: 1, off }); } };
       const must = (r, x, y) => D23.must(x, y, `${r.type} on layer "${layer(r)}"`);
       const deg = v => (((v % 360) + 360) % 360).toFixed(8);
       /** how the new grid is turned and scaled against the old one at a place */
@@ -390,7 +396,7 @@ globalThis.D23Dxf = (() => {
           if (b.mode === 'piece') {
             const o = this.b, dx = o ? o.at.x - o.bx : 0, dy = o ? o.at.y - o.by : 0, n = o ? back(o) : null, q = { x: num(r, i) * (m ? -1 : 1) + dx, y: num(r, j) + dy, sx: get(41, 1), sy: get(42, 1), a: get(50, 0) * RAD, m }, c = middle(q, b), to = D23.convert(...c.p), title = utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim(); if (!to) throw explode(title);
             here = c.p; const { t, k } = this.frame, move = (x, y) => [to[0] + k * (x * Math.cos(t) - y * Math.sin(t)), to[1] + k * (x * Math.sin(t) + y * Math.cos(t))];
-            let off = 0; for (let e = 0; e < 8; e++) { const x = c.r * Math.cos(e * Math.PI / 4), y = c.r * Math.sin(e * Math.PI / 4), w = D23.convert(c.p[0] + x, c.p[1] + y), v = move(x, y); off = Math.max(off, w ? Math.hypot(v[0] - w[0], v[1] - w[1]) : 9); } if (off > .05) throw explode(title, c.r); if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); }
+            const off = drift(rim(q, b).map(p => [p[0] - c.p[0], p[1] - c.p[1]]), move, ...c.p); if (off > WORST) throw explode(title, c.r); rigid(r, title, off);
             const w = move(q.x - c.p[0], q.y - c.p[1]), add = []; set(r, i, ((w[0] - (o ? n[0] - o.bx : 0)) * (m ? -1 : 1)).toFixed(6)); set(r, j, (w[1] - (o ? n[1] - o.by : 0)).toFixed(6));
             for (const g of [41, 42, 43]) { const e = find(g), v = (get(g, 1) * k).toFixed(15); if (e < 0) add.push([g, v]); else set(r, e, v); }      // more digits than elsewhere, because the insertion point can be hundreds of kilometres away
             const e = find(50), v = ((((get(50, 0) + (m ? -t : t) / RAD) % 360) + 360) % 360).toFixed(13); if (e < 0) add.push([50, v]); else set(r, e, v);
@@ -398,10 +404,11 @@ globalThis.D23Dxf = (() => {
             all[0] = Math.min(all[0], to[0]); all[1] = Math.min(all[1], to[1]); all[2] = Math.max(all[2], to[0]); all[3] = Math.max(all[3], to[1]); return;
           }
           this.point(i, j, m); if (b.mode !== 'symbol') return;
-          const { t, k } = this.frame, big = b.r || 0;
-          if (big > 20) { const [x, y] = here, o = must(r, x, y); let off = 0; for (let a = 0; a < 8; a++) { const p = big * Math.cos(a * Math.PI / 4), q = big * Math.sin(a * Math.PI / 4), z = D23.convert(x + p, y + q); off = Math.max(off, !z ? 9 : Math.hypot(o[0] + k * (p * Math.cos(t) - q * Math.sin(t)) - z[0], o[1] + k * (p * Math.sin(t) + q * Math.cos(t)) - z[1])); } if (k && off > .05) throw explode(utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim()); if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); } }
+          const { t, k } = this.frame, big = (b.r || 0) + Math.hypot((get(70, 1) - 1) * get(44, 0), (get(71, 1) - 1) * get(45, 0)), title = utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim();      // with the rows and columns of an array
+          if (big > 20) { const [x, y] = here, o = must(r, x, y), off = drift(rim({ x, y, sx: get(41, 1), sy: get(42, 1), a: get(50, 0) * RAD, m, dx: (get(70, 1) - 1) * get(44, 0), dy: (get(71, 1) - 1) * get(45, 0) }, b).map(p => [p[0] - x, p[1] - y]), (p, q) => [o[0] + k * (p * Math.cos(t) - q * Math.sin(t)), o[1] + k * (p * Math.sin(t) + q * Math.cos(t))], x, y); if (k && off > WORST) throw explode(title, big); rigid(r, title, off); }
           const last = find(30) > 0 ? find(30) : j, add = [];
           if (big * Math.abs(k - 1) > .001 || get(70, 1) > 1 || get(71, 1) > 1) for (const g of [41, 42, 43]) { const a = find(g); if (a < 0) add.push([g, k.toFixed(10)]); else set(r, a, (num(r, a) * k).toFixed(10)); }
+          if (get(70, 1) > 1 || get(71, 1) > 1) for (const g of [44, 45]) { const a = find(g); if (a >= 0) set(r, a, (num(r, a) * k).toFixed(10)); }      // the distance between columns and rows
           if (big * Math.abs(t) > .001) { const a = find(50); if (a < 0) add.push([50, deg((m ? -t : t) / RAD)]); else this.turn(a, m ? -1 : 1); }
           if (add.length) after(r, last, add.map(([g, v]) => String(g).padStart(3) + eol + v + eol).join(''));
         },
@@ -427,13 +434,17 @@ globalThis.D23Dxf = (() => {
         flush(r);
       });
       if (!first) throw fail('This drawing has no coordinates to convert. Nothing was converted.');
+      if (wide.size && !may('wide')) {
+        const kinds = [...wide.values()].sort((a, b) => b.off - a.off).map(z => ({ name: z.name, layer: z.layer, n: z.n, mm: Math.ceil(z.off * 1000) })), n = kinds.reduce((s, z) => s + z.n, 0);
+        throw Object.assign(fail(`The outer edges of ${many(n, 'large block', 'large blocks')} would be more than ${LIMIT * 100} cm off: ${kinds.slice(0, 4).map(z => `"${z.name}" about ${z.mm} mm`).join(', ')}${kinds.length > 4 ? ` and ${kinds.length - 4} more` : ''}. In your CAD software, explode ${n === 1 ? 'it' : 'them'}, save and try again. Nothing was converted.`), { leave: { id: 'wide', count: n, limit: LIMIT * 100 + ' cm', kinds } });
+      }
       if (tilted) warn.push(`${many(tilted, 'layout window or saved view looks', 'layout windows or saved views look')} at the drawing from the side and still ${tilted === 1 ? 'looks' : 'look'} at the old place. Set ${tilted === 1 ? 'it' : 'them'} again in your CAD software.`);
       if (head) {
         const tail = out.slice(headAt, len); len = headAt; let v = ''; const r = head;
         r.c.forEach((k, i) => { if (k === 9) v = low(u.subarray(r.s[i], r.e[i])).trim(); else if ((k === 10 || k === 20) && /^\$(EXT|LIM)(MIN|MAX)$/.test(v)) { const old = num(r, i), n = all[(v.endsWith('MAX') ? 2 : 0) + (k === 20 ? 1 : 0)]; if (v.startsWith('$EXT') || Math.abs(old) >= FAR) set(r, i, n.toFixed(6)); } });
         flush(r); room(tail.length); out.set(tail, len); len += tail.length;
       }
-      if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be about ${Math.ceil(stiffest * 1000)} mm off. For exact edges, explode in your CAD software first.`);
+      if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be about ${Math.ceil(stiffest * 1000)} mm off${wide.size ? `, which is over the ${LIMIT * 100} cm limit and was accepted by you: ${[...new Set([...wide.values()].map(z => `"${z.name}"`))].slice(0, 4).join(', ')}` : ''}. For exact edges, explode in your CAD software first.`);
       if (turned) notes.push(`${many(turned, 'copy of a block', 'copies of blocks')} with a far-away insertion point ${turned === 1 ? 'was' : 'were'} moved and turned as one piece, around the place where the shape is. The insertion point is still far away.`);
       if (placedNow) notes.push(`${many(placedNow, 'large block', 'large blocks')}, such as a building plan, ${placedNow === 1 ? 'was' : 'were'} moved and turned as one piece, around the middle of the shape.`);
       if (labels) warn.push(`${many(labels, 'text item contains', 'text items contain')} numbers that look like coordinates or areas. The words in a drawing are not changed, so correct this yourself.`);

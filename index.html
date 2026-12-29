@@ -169,7 +169,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <li>DWG files from AutoCAD R13 to the 2018 format, which newer versions still use, can be read. Two-colour gradient fills become a single colour, and hidden data from add-on programs is left out. Compare the result with your original drawing.</li>
         <li>Layers, colours, line types, block symbols, hatches and printed sheets are kept. Coordinates change, and turned text, symbols and arcs turn slightly with the new grid.</li>
         <li>Words are not changed. If the drawing has coordinates, areas or grid labels written as text, correct them yourself.</li>
-        <li>A block used as a symbol, or a large block used more than once or turned, moves as one piece. If its edges end up more than 5 mm off, the page tells you by how much. Above 50 mm, the file is stopped and you are asked to explode the block.</li>
+        <li>A block used as a symbol, or a large block used more than once or turned, moves as one piece. If its edges end up more than 5 mm off, the page tells you by how much. Above 10 cm, the page stops and asks: explode the block first, or accept it. Above 1 m, the file is stopped and you are asked to explode the block.</li>
         <li>Flat regions become closed polylines with the same corners. Drawings with 3D solids or tables are stopped. Explode those objects, save and try again.</li>
         <li>Objects of other programs, such as Civil 3D alignments and labels, cannot be read here. The page lists them and asks you: get a plain drawing from someone with that program (EXPORTTOAUTOCAD in Civil 3D), or convert without them. They are never left out without your answer.</li>
         <li>Drawings must be in metres. A DXF must be a normal (ASCII) one. Binary DXF and DGN cannot be read.</li></ul></div>
@@ -407,7 +407,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
   const goOn = () => { if (job?.stopped) throw new Error('stopped'); };
   const stamp = n => n.replace(/\.[^.]+$/, '').split('/').pop() + '_DrukRef23';
   /** my: the tab. my.asked and my.answers: files that do not name their projection, what was asked, and the key chosen.
-      my.without: drawings to convert without the objects of other programs in them, because the viewer said so. */
+      my.without: drawings to convert without the objects of other programs in them, because the viewer said so, or with large blocks that are over the limit. */
   async function convertAll(files, opt, kept, my) {
     const { asked, answers } = my;
     const all = [], out = [], used = new Set([...kept.values()].map(d => d.base));
@@ -418,7 +418,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     const run = async (name, key, f) => {
       if (kept.has(key)) return void out.push(kept.get(key));  // unchanged since the last answer
       status(`Converting ${name}…`, '', my); await drawn(); goOn();
-      let hit; try { const r = await f({ ...opt, confirm: true, label: name, without: ['proxy', 'stray'].filter(k => my.without.has(k + '|' + key)), found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, leave: e.leave, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
+      let hit; try { const r = await f({ ...opt, confirm: true, label: name, without: ['proxy', 'stray', 'wide'].filter(k => my.without.has(k + '|' + key)), found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, leave: e.leave, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
     const shp = new Map(), rest = [], gdbs = new Map(), rasters = [], left = [], shpStems = new Set(all.filter(f => /\.shp$/i.test(f[0])).map(f => f[0].slice(0, -4).toLowerCase()));
     for (const [n, b] of all) { const m = /^((?:.*\/)?[^/]+\.gdb)\/([^/]+)$/i.exec(n); if (m) { if (!/\.lock$/i.test(m[2])) { if (!gdbs.has(m[1])) gdbs.set(m[1], []); gdbs.get(m[1]).push([m[2], b]); } } else if (/\.(tiff?|img|asc|bil|bip|bsq|flt)$/i.test(n)) rasters.push({ n, b, side: [] }); else left.push([n, b]); }
     for (const f of left) {                                  // a raster's own .tfw, .prj, .hdr and .aux.xml go with it
@@ -491,7 +491,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       const good = done.filter(d => !d.error).length, wait = done.filter(d => d.ask).length, choose = done.filter(d => d.leave).length, bad = done.length - good - wait - choose, left = done.reduce((n, d) => n + (d.left || 0), 0), rest = `${good ? ' ' + good + ' converted.' : ''}${bad ? ' ' + bad + ' not converted.' : ''}`;
       if (!done.length) status('No files to convert were found.', 'bad', my);
       else if (wait) status(`${wait === 1 ? 'One file does not name its projection.' : wait + ' files do not name their projection.'} Choose it in the results to continue.${choose ? ` ${choose === 1 ? 'One drawing also needs' : choose + ' drawings also need'} your choice.` : ''}${rest}`, '', my);
-      else if (choose) status(`${choose === 1 ? 'One drawing has objects' : choose + ' drawings have objects'} that cannot be converted. Choose in the results what to do.${rest}`, '', my);
+      else if (choose) status(`${choose === 1 ? 'One drawing needs' : choose + ' drawings need'} your choice. See the results.${rest}`, '', my);
       else status(bad ? `${good} converted, ${bad} not converted. See the reason beside each one.` : `${good === 1 ? 'Converted' : good + ' files converted'}. ${done.some(d => d.kept) ? 'Some layers were already in DrukRef23. See the list beside each file.' : left ? `${left} ${left === 1 ? 'object was' : 'objects were'} left out, as you chose.` : 'Every coordinate was converted.'}`, bad ? 'bad' : 'good', my);
     } catch (e) { my.done = []; status('The files could not be read. Close them in other programs and try again.', 'bad', my); }
     end();
@@ -509,6 +509,14 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
   }
   /** The choice shown for a drawing with objects of another program, such as Civil 3D. They are never left out without this answer. */
   function leaving(d, i) {
+    if (d.leave.id === 'wide') {
+      const { count, kinds, limit } = d.leave, one = count === 1;
+      return `<fieldset class="ask" data-i="${i}"><legend>${one ? 'One large block' : count + ' large blocks'} would be more than ${limit} off</legend><p>${one ? 'This block moves' : 'These blocks move'} as one piece, so the middle is right but the outer edges are not exact. Nothing has been converted yet.</p>
+      <div class="scroll"><table><thead><tr><th>Block</th><th>Layer</th><th>How many</th><th>Edges off by about</th></tr></thead><tbody>${kinds.map(k => `<tr><td class="name">${esc(k.name)}</td><td class="name">${esc(k.layer)}</td><td>${k.n}</td><td>${k.mm} mm</td></tr>`).join('')}</tbody></table></div>
+      <p><b>If you need it within ${limit}:</b> open the drawing in your CAD software, use EXPLODE on ${one ? 'this block' : 'these blocks'}, save, and add the file here again.</p>
+      <p><b>If this is close enough:</b> continue. Nothing is left out, and the result says how far off the edges can be.</p>
+      <div class="row"><button class="pri" data-without>Accept and convert</button></div></fieldset>`;
+    }
     if (d.leave.id === 'stray') {
       const { count, kinds, where } = d.leave, one = count === 1;
       return `<fieldset class="ask" data-i="${i}"><legend>${one ? 'One object lies' : count + ' objects lie'} far away from the drawing</legend><p>${one ? 'It is' : 'They are'} so far from the rest that ${one ? 'it' : 'they'} cannot be in ${esc(where)}. Often such objects were left there by accident. Nothing has been converted yet.</p>
