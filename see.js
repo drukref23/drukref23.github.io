@@ -42,13 +42,14 @@ globalThis.D23See = (() => {
     visit(0, ''); return out;
   }
   const write = (u, { data, map, k }) => { for (let q = 0, j = 0; q < data.length; q += k, j++) u.set(data.subarray(q, Math.min(q + k, data.length)), map[j]); };
-  /** All [number, place] pairs of an index, in order. Pages are 4096 bytes, numbered from 1; the first one only points to the root. */
+  /** All [number, place] pairs of an index, in order. Pages are 4096 bytes, numbered from 1; the first one only points to the root.
+      A number on an upper page is an entry too (about one in 508): its place is at +20 of the first lowest page under it. */
   function pairs(b) {
-    const v = view(b), o = [], go = (p, d) => {
+    const v = view(b), o = [], go = (p, d, key) => {
       const a = (p - 1) * 4096; if (d > 9 || p < 2 || a + 4096 > b.length) throw 0;
       const inner = v.getInt32(a, true), n = v.getInt32(a + 16, true); if (n < 0 || n > 509) throw 0;
-      if (inner) go(v.getInt32(a + 20, true), d + 1);
-      for (let i = 0; i < n; i++) { const x = v.getInt32(a + 24 + 8 * i, true), y = v.getInt32(a + 28 + 8 * i, true); if (inner) go(y, d + 1); else o.push([x, y]); }
+      if (inner) go(v.getInt32(a + 20, true), d + 1, key); else if (key !== undefined) o.push([key, v.getInt32(a + 20, true)]);
+      for (let i = 0; i < n; i++) { const x = v.getInt32(a + 24 + 8 * i, true), y = v.getInt32(a + 28 + 8 * i, true); if (inner) go(y, d + 1, x); else o.push([x, y]); }
     };
     if (b.length >= 4096 && v.getInt32(0, true)) go(v.getInt32(0, true), 0); return o;
   }

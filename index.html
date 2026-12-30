@@ -112,7 +112,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <div id="work" hidden><div class="survey" id="survey" aria-hidden="true"></div><h2 id="workh">Converting…</h2><p class="small" id="workt"></p><button id="stop">Stop</button></div>
         <div id="empty"><h2>Your converted data will appear here</h2><p class="small" style="margin-top:8px">You will see a drawing, a before and after check, and anything to look at before you use the file.</p></div>
         <div id="list" hidden></div>
-        <div id="actions" class="row" hidden><button class="pri" id="save">Download</button><button id="save2" hidden>Download DXF</button><button id="clear">Clear</button><span id="saved" role="status" aria-live="polite" class="small"></span></div>
+        <div id="actions" class="row" hidden><button class="pri" id="save">Download</button><button id="save2" hidden>Download DXF</button><button id="save3" hidden>Download KML</button><button id="clear">Clear</button><span id="nosee" class="small" hidden></span><span id="saved" role="status" aria-live="polite" class="small"></span></div>
         <div id="copybox" hidden><p class="small">Claude does not let visitors from outside download files from this page. To save your result, ask the page owner for the portable version of this converter. XML and CSV results can also be copied here as text.</p><div class="row" id="copies" style="margin-top:8px"></div></div>
       </div>
     </div>
@@ -176,6 +176,9 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       <div><h2>LISCAD project files (.see)</h2><ul>
         <li>The .see file is converted directly. You do not need to export it to XML first, and nothing that XML leaves out is lost: codes, styles, groups, descriptions, texts and terrain models stay in the file.</li>
         <li>The new file is already set to "Bhutan LCC", LISCAD's settings for DrukRef23 / BNG2023.</li>
+        <li>You can also download the converted job as LISCAD XML or as KML. All of them hold the same converted positions. Use the .see file for further work: it is the only one with everything in it, such as parcel fills and terrain models.</li>
+        <li>KML is for looking at the data in Google Earth. It holds latitude and longitude, so do not use it for survey work.</li>
+        <li>An .xml can be downloaded as LISCAD XML or KML. For a .see, import the XML into LISCAD and save it there.</li>
         <li>Your original is not changed. Keep it, and open the new file in LISCAD and check it before you use it.</li>
         <li>Close the job in LISCAD before you add it here, so that the file is complete.</li>
         <li>Files with curved lines, a background image or damaged lines are stopped, with the reason. For curves, export LISCAD XML and convert that. Only files saved by LISCAD 12 have been tested.</li></ul></div>
@@ -195,6 +198,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 <script src="dxf.js"></script>
 <script src="dwg.js"></script>
 <script src="see.js"></script>
+<script src="liscad.js"></script>
 <script src="gis.js"></script>
 <script src="places.js" async id="placesjs"></script>
 <script src="grid.js" async id="gridjs"></script>
@@ -211,7 +215,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
 
   // One tab per file type. re: the files that belong to it. Each tab keeps its own files, choices and results.
   const KINDS = {
-    xml: { tab: 'LISCAD (SEE, XML)', h: 'Convert LISCAD files', hint: 'LISCAD .see files, LISCAD or e-Sakor .xml files, or a .zip of them', re: /\.see$|(?<!\.shp|\.aux)\.xml$/i, li: ['Add a .see file and you get a .see file back, already set to BNG2023. Add an .xml and you get an .xml.', 'Points, line lengths, parcel areas and label positions are converted.', 'If the file names its projection, that is used.', 'If the result comes as a ZIP, right-click it and choose Extract All first. LISCAD cannot open a file from inside a ZIP. Then check the file in LISCAD. After an .xml, also set the projection there to DrukRef23_BNG2023.'] },
+    xml: { tab: 'LISCAD (SEE, XML)', h: 'Convert LISCAD files', hint: 'LISCAD .see files, LISCAD or e-Sakor .xml files, or a .zip of them', re: /\.see$|(?<!\.shp|\.aux)\.xml$/i, li: ['Add a .see file and you can download the result as .see (already set to BNG2023), LISCAD XML or KML. Add an .xml and you can download LISCAD XML or KML.', 'Points, line lengths, parcel areas and label positions are converted.', 'If the file names its projection, that is used.', 'If the result comes as a ZIP, right-click it and choose Extract All first. LISCAD cannot open a file from inside a ZIP. Then check the file in LISCAD. After an .xml, also set the projection there to DrukRef23_BNG2023.'] },
     shp: { tab: 'Shapefile', h: 'Convert shapefiles', hint: 'A .zip, or all parts of the shapefile together', re: /\.(shp\.xml|shp|shx|dbf|prj|cpg|sbn|sbx|qix|fbn|fbx|qpj|qmd)$/i, li: ['Select the .shp, .shx, .dbf and .prj together. Several shapefiles at once is fine.', 'The projection is read from the .prj. Without one, the page detects it or asks you.', 'Attributes and heights stay as they were.'] },
     gdb: { tab: 'GeoDatabase', h: 'Convert a GeoDatabase', hint: 'A .zip of the .gdb, or drop the .gdb folder here', re: /\.gdb\/|\.(gdbtable|gdbtablx|gdbindexes|atx|spx|freelist)$/i, li: ['Choose the whole .gdb folder with the button above, not the files inside it.', 'Each layer can be in a different projection.', 'You get a .gdb inside a ZIP. Topology rules, network datasets, subtypes and attachment links are not kept.', 'The first use loads a map engine of about 40 MB.'] },
     gpkg: { tab: 'GeoPackage', h: 'Convert a GeoPackage', hint: 'The .gpkg file', re: /\.gpkg$/i, li: ['Each layer can be in a different projection.', 'Layers already in DrukRef23 are copied unchanged and listed for you.', 'The first use loads a map engine of about 40 MB.'] },
@@ -436,8 +440,8 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     }
     for (const [n, b] of rest) {
       const label = n.split('/').pop(), stem = stamp(n);
-      if (/\.xml$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23.convertXml(b, o), p); return { ...r, stem, files: [[stem + '.xml', r.data]] }; });
-      else if (/\.see$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23See.convert(b, o), p); return { ...r, stem, files: [[stem + '.see', r.data]] }; });
+      if (/\.xml$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23.convertXml(b, o), p); return { ...r, stem, files: [[stem + '.xml', r.data]], more: { '.kml': name => D23Liscad.toKml(r.data, name) } }; });
+      else if (/\.see$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23See.convert(b, o), p); return { ...r, stem, files: [[stem + '.see', r.data]], more: { '.xml': () => D23Liscad.seeToXml(r.data), '.kml': name => D23Liscad.toKml(r.data, name) } }; });
       else if (/\.(csv|txt)$/i.test(n)) await run(label, n, async p => { const r = await gis.simple(o => D23.convertCsv(b, o), p), x = /\.\w+$/.exec(n)[0].toLowerCase(); return { ...r, stem, files: [[stem + x, r.data]] }; });
       else if (/\.(dxf|dwg)$/i.test(n)) await run(label, n, async p => {
         const dwg = /\.dwg$/i.test(n) || D23Dwg.isDwg(b); let d = dwg ? my.dxf.get(n) : b;
@@ -592,22 +596,34 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     const cad = S.k === 'dxf', dwgs = good.filter(d => d.files.some(f => /\.dwg$/i.test(f[0]))).length, many = good.length > 1;
     $('save').textContent = cad && dwgs ? many ? `Download ${good.length} files as DWG` : 'Download DWG' : cad ? many ? `Download ${good.length} files as DXF` : 'Download DXF' : many ? `Download ${good.length} converted files` : 'Download converted file';
     $('save2').hidden = $('save').hidden || !cad || !dwgs; $('save2').disabled = $('save').disabled; $('save2').textContent = many ? `Download ${good.length} files as DXF` : 'Download DXF';
+    const lis = S.k === 'xml', can = x => good.filter(d => d.files.some(f => f[0].endsWith(x)) || d.more?.[x]).length; $('save3').hidden = true; $('nosee').hidden = true;
+    if (lis) {                                               // one button for each format. A .see is only there when a .see was added
+      [['save', '.see', '.see'], ['save2', '.xml', 'LISCAD XML'], ['save3', '.kml', 'KML']].forEach(([id, x, name]) => { const n = can(x); $(id).hidden = !n || blocked; $(id).disabled = hosted && saver === undefined; $(id).textContent = n > 1 ? `Download ${n} files as ${name}` : `Download ${name}`; });
+      const n = good.length - can('.see'); $('nosee').hidden = !n || blocked; $('nosee').textContent = `A .see file can only be made from a .see file.${n < good.length ? ' ' + n + ' of these came from .xml.' : ' To get one, import the XML into LISCAD and save it there.'}`;
+    }
     $('copybox').hidden = !(blocked && good.length);
     if (blocked) { $('copies').replaceChildren(...good.flatMap(d => d.files.filter(f => /\.(xml|csv|txt)$/.test(f[0])).map(f => { const b = document.createElement('button'); b.textContent = 'Copy ' + f[0]; b.onclick = async () => { try { await navigator.clipboard.writeText(new TextDecoder().decode(f[1])); $('saved').textContent = 'Copied.'; } catch { $('saved').textContent = 'Copying was blocked by the browser.'; } }; return b; }))); if (!$('copies').children.length) $('copies').textContent = 'This type of file cannot be copied as text.'; }
   }
-  const report = good => good.map(d => [d.name, `Converted from ${(d.all || [d.from]).map(s => s.name + (s.grid ? ' (with d03tod23.gsb)' : '')).join(', ')} to DrukRef23 / BNG2023 (EPSG:11341)`, `Date: ${new Date().toLocaleString('en-GB')}`, ...d.counts.map(c => `${c[0]}: ${c[1]}`), `${d.first[0]}: ${d.first[1].map(v => num(v, d.from.deg ? 9 : 3)).join(', ')} -> ${d.first[2].map(v => num(v)).join(', ')}`, ...d.warn.map(w => 'CHECK: ' + w), ...d.notes.map(w => 'Note: ' + w)].join('\r\n')).join('\r\n\r\n');
+  const report = (good, x) => good.map(d => [d.name, `Converted from ${(d.all || [d.from]).map(s => s.name + (s.grid ? ' (with d03tod23.gsb)' : '')).join(', ')} to DrukRef23 / BNG2023 (EPSG:11341)`, `Date: ${new Date().toLocaleString('en-GB')}`, ...d.counts.map(c => `${c[0]}: ${c[1]}`), `${d.first[0]}: ${d.first[1].map(v => num(v, d.from.deg ? 9 : 3)).join(', ')} -> ${d.first[2].map(v => num(v)).join(', ')}`, ...d.warn.map(w => 'CHECK: ' + w), ...d.notes.map(w => 'Note: ' + w), ...(d.made?.[x]?.notes || []).map(w => 'Note: ' + w)].join('\r\n')).join('\r\n\r\n');
   /** ext: for drawings, the kind asked for. A drawing without it is given in the kind it has. */
   const save = async ext => {
-    const good = S.done.filter(d => !d.error), files = good.flatMap(d => { const x = d.files.filter(f => f[0].toLowerCase().endsWith(ext)); return S.k === 'dxf' && x.length ? x : d.files; }); let name, data;
-    if (files.length === 1 && (hosted ? /\.(csv|txt)$/ : /\.(csv|txt|see|xml|dwg|dxf)$/i).test(files[0][0])) [name, data] = [files[0][0], new Blob([files[0][1]])];
-    else { name = (good.length === 1 ? good[0].stem : 'DrukRef23_files') + '.zip'; data = new Blob([await D23.zip([...files, ['Conversion report.txt', new TextEncoder().encode(report(good))]])], { type: 'application/zip' }); }
-    const sent = `${name} was sent to your downloads.${name.endsWith('.zip') ? ' Before you open anything in it, right-click the ZIP and choose Extract All.' + (files.some(f => /\.(see|xml)$/i.test(f[0])) ? ' LISCAD cannot open a file from inside a ZIP: it says "Access denied".' : '') : ''}`;
+    const my = S, good = S.done.filter(d => !d.error && (S.k !== 'xml' || d.more?.[ext] || d.files.some(f => f[0].endsWith(ext)))), said = []; if (!good.length) return;
+    if (S.k === 'xml') {                                     // the other formats are made when they are asked for, from the converted file
+      $('saved').textContent = 'Preparing the download…'; await drawn();
+      try { for (const d of good) if (!d.files.some(f => f[0].endsWith(ext))) { d.made ??= {}; d.made[ext] ??= d.more[ext](d.base); said.push(...d.made[ext].notes); } }
+      catch (e) { if (S === my) $('saved').textContent = e.plain ? e.message : 'This format could not be made from the file.'; return; }
+    }
+    const other = d => d.made?.[ext] && !d.files.some(f => f[0].endsWith(ext)), whole = S.k === 'xml' ? await Promise.all(good.map(async d => other(d) ? [d.base + ext, good.length > 1 || hosted ? new Uint8Array(await d.made[ext].blob.arrayBuffer()) : d.made[ext].blob] : d.files.find(f => f[0].endsWith(ext)))) : null;
+    const files = whole || good.flatMap(d => { const x = d.files.filter(f => f[0].toLowerCase().endsWith(ext)); return S.k === 'dxf' && x.length ? x : d.files; }); let name, data;
+    if (files.length === 1 && (hosted ? /\.(csv|txt)$/ : /\.(csv|txt|see|xml|kml|dwg|dxf)$/i).test(files[0][0])) [name, data] = [files[0][0], new Blob([files[0][1]])];
+    else { name = (good.length === 1 ? good[0].stem : 'DrukRef23_files') + '.zip'; data = new Blob([await D23.zip([...files, ['Conversion report.txt', new TextEncoder().encode(report(good, ext))]])], { type: 'application/zip' }); }
+    const sent = `${name} was sent to your downloads.${name.endsWith('.zip') ? ' Before you open anything in it, right-click the ZIP and choose Extract All.' + (files.some(f => /\.(see|xml)$/i.test(f[0])) ? ' LISCAD cannot open a file from inside a ZIP: it says "Access denied".' : '') : ''}${[...new Set(said)].map(t => ' ' + t).join('')}`;
     $('saved').textContent = '';
     if (!hosted) { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); $('saved').textContent = sent; return; }
     try { await saver.save({ filename: name, data }); $('saved').textContent = sent; }
     catch (e) { $('saved').textContent = e.code === 'declined' ? 'Download cancelled.' : e.code === 'rate_limited' ? 'Another download is open. Finish it, then try again.' : 'The file could not be saved here. Open this page in a computer browser and try again.'; }
   };
-  $('save').onclick = () => save('.dwg'); $('save2').onclick = () => save('.dxf');
+  $('save').onclick = () => save(S.k === 'xml' ? '.see' : '.dwg'); $('save2').onclick = () => save(S.k === 'xml' ? '.xml' : '.dxf'); $('save3').onclick = () => save('.kml');
   $('stop').onclick = () => {
     if (!busy || now !== S) { if (waiting.has(S)) { hold(S, STOPPED); render(); } return; }      // only waiting for its turn
     job.stopped = true; showStatus(); [...job.ends].forEach(f => f()); if (waits.size) stopEngine('stopped');
