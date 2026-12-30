@@ -68,10 +68,10 @@ globalThis.D23Dxf = (() => {
         turn(50, 1, true); rough(40); rough(41); h.text(r); embedded(); h.dot(); break;
       }
       case 'SHAPE': if (own()) { pt(10, m); turn(50, s, true); h.dot(); } break;
-      case 'LWPOLYLINE': if (own()) { all(10, m); h.line(get(70, 0) & 1); } break;
-      case 'POLYLINE': { const f = get(70, 0), solid = f & (8 | 16 | 64); st.poly = { m: !solid && m, closed: f & 1, mesh: f & (16 | 64) }; if (!solid) own(); break; }
-      case 'VERTEX': { const f = get(70, 0); if (!(f & 128 && !(f & 64))) { pt(10, st.poly?.m); if (st.poly?.mesh) h.dot(); } break; }
-      case 'SEQEND': if (st.poly) h.line(st.poly.closed); st.poly = null; break;
+      case 'LWPOLYLINE': if (own()) { all(10, m); const b = []; for (let i = 0, k = -1; i < end; i++) if (c[i] === 10) b[++k] = 0; else if (c[i] === 42 && k >= 0) b[k] = s * num(r, i); h.area?.(get(70, 0) & 1, b, r); h.line(get(70, 0) & 1); } break;
+      case 'POLYLINE': { const f = get(70, 0), solid = f & (8 | 16 | 64); st.poly = { m: !solid && m, closed: f & 1, mesh: f & (16 | 64), b: [], r }; if (!solid) own(); break; }
+      case 'VERTEX': { const f = get(70, 0); if (!(f & 128 && !(f & 64))) { pt(10, st.poly?.m); if (st.poly?.mesh) h.dot(); else if (st.poly) { st.poly.b.push((st.poly.m ? -1 : 1) * get(42, 0)); if (f & 16) st.poly.frame = true; } } break; }
+      case 'SEQEND': if (st.poly) { if (!st.poly.mesh && !st.poly.frame) h.area?.(st.poly.closed, st.poly.b, st.poly.r); h.line(st.poly.closed); } st.poly = null; break;
       case 'SPLINE': all(10); all(11); vec(12); vec(13); h.line(); break;
       case 'LEADER': all(10); h.line(); break;
       case 'MLINE': pt(10); all(11); vec(12); vec(13); h.line(); break;
@@ -368,7 +368,7 @@ globalThis.D23Dxf = (() => {
       const room = n => { if (len + n > out.length) { const b = new Uint8Array(Math.max(out.length * 1.5 | 0, len + n + 1024)); b.set(out.subarray(0, len)); out = b; } }, copy = (a, b) => { if (b <= a) return; room(b - a); out.set(u.subarray(a, b), len); len += b - a; };
       const eol = u.indexOf(13) >= 0 && u.indexOf(13) < 400 ? '\r\n' : '\n', edits = [], set = (r, i, t) => edits.push([r.s[i], r.e[i], t]), after = (r, i, t) => { let p = r.e[i]; if (u[p] === 13) p++; if (u[p] === 10) p++; edits.push([p, p, t]); };
       const flush = r => { let p = r.from; edits.sort((a, b) => a[0] - b[0]); for (const [a, b, t] of edits) { copy(p, a); room(t.length); enc(t); p = b; } copy(p, r.to); edits.length = 0; };
-      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, placedNow = 0, wide = new Map(), here = null, shown = 0, headAt = -1, head = null;
+      const all = [Infinity, Infinity, -Infinity, -Infinity], draw = [], dots = [], areas = []; let path = []; let first = null, count = 0, line = [], stiff = 0, stiffest = 0, turned = 0, placedNow = 0, wide = new Map(), here = null, shown = 0, headAt = -1, head = null;
       const layer = r => { const i = r.c.indexOf(8); return i < 0 ? '0' : utf.decode(u.subarray(r.s[i], r.e[i])).trim(); };
       /** Notes how far the edges of a block that moves as one piece can be from their exact place. */
       const rigid = (r, title, off) => { if (off > .005) { stiff++; stiffest = Math.max(stiffest, off); } if (off > LIMIT) { const k = title + '|' + layer(r), z = wide.get(k); if (z) { z.n++; z.off = Math.max(z.off, off); } else wide.set(k, { name: title, layer: layer(r), n: 1, off }); } };
@@ -380,7 +380,7 @@ globalThis.D23Dxf = (() => {
       const h = {
         put(i, j, m) { const r = this.r, o = this.b, dx = o ? o.at.x - o.bx : 0, dy = o ? o.at.y - o.by : 0, x = num(r, i) * (m ? -1 : 1) + dx, y = num(r, j) + dy, q = must(r, x, y), n = o ? back(o) : null, ex = o ? n[0] - o.bx : 0, ey = o ? n[1] - o.by : 0;
           set(r, i, ((q[0] - ex) * (m ? -1 : 1)).toFixed(6)); set(r, j, (q[1] - ey).toFixed(6)); here = [x, y]; count++; first ??= [`${r.type} on layer "${layer(r)}"`, [x, y], q]; all[0] = Math.min(all[0], q[0]); all[1] = Math.min(all[1], q[1]); all[2] = Math.max(all[2], q[0]); all[3] = Math.max(all[3], q[1]); return q; },
-        point(i, j, m) { const q = this.put(i, j, m); if (shown < 600000) { line.push(q); shown++; } },
+        point(i, j, m) { const q = this.put(i, j, m); path.push(q); if (shown < 600000) { line.push(q); shown++; } },
         get frame() { return this.f ??= frame(this.r, here); },
         vector(i, j, onlyTurn, m) { const { t, k } = this.frame, z = onlyTurn ? 1 : k, a = m ? -t : t, x = num(this.r, i), y = num(this.r, j); set(this.r, i, (z * (x * Math.cos(a) - y * Math.sin(a))).toFixed(10)); set(this.r, j, (z * (x * Math.sin(a) + y * Math.cos(a))).toFixed(10)); },
         turn(i, sign, raw) { const v = num(this.r, i) + sign * this.frame.t / RAD; set(this.r, i, raw ? v.toFixed(8) : deg(v)); },
@@ -389,7 +389,12 @@ globalThis.D23Dxf = (() => {
         picture() { const { c, e } = this.r, i = c.indexOf(160); if (i < 1 || c[i + 1] !== 310) return; let j = i + 1; while (c[j + 1] === 310) j++; const past = p => { if (u[p] === 13) p++; if (u[p] === 10) p++; return p; }; edits.push([past(e[i - 1]), past(e[j]), '']); },
         size(i) { set(this.r, i, (num(this.r, i) * this.frame.k).toFixed(8)); },
         rough(i) { const k = this.frame.k; if (Math.abs(k - 1) > .005) set(this.r, i, (num(this.r, i) * k).toFixed(8)); },   // text heights change only for systems such as Web Mercator
-        line(closed) { if (closed && line.length) line.push(line[0]); if (line.length > 1) draw.push(line); else dots.push(...line); line = []; }, dot() { dots.push(...line); line = []; }, skip() { line = []; }, odd: nothing, text: nothing, dimension: nothing,
+        /** Keeps the area of a closed polyline, before and after. bulge: its curved sides. */
+        area(closed, bulge, r) {
+          let q = path; const n = q.length; if (n < 2 || bulge.length !== n) return; if (!closed) { if (n < 3 || Math.hypot(q[0].old[0] - q[n - 1].old[0], q[0].old[1] - q[n - 1].old[1]) > .001 * (src.deg ? 1e-5 : 1)) return; q = q.slice(0, -1); }
+          const a = Math.abs(D23.ringArea(q, bulge)); if (a > .0005) areas.push([`${areas.length + 1}, layer "${layer(r)}"`, D23.metres(src) ? Math.abs(D23.ringArea(q.map(p => p.old), bulge)) : null, a]);
+        },
+        line(closed) { path = []; if (closed && line.length) line.push(line[0]); if (line.length > 1) draw.push(line); else dots.push(...line); line = []; }, dot() { path = []; dots.push(...line); line = []; }, skip() { path = []; line = []; }, odd: nothing, text: nothing, dimension: nothing,
         insert(r, find, get, m) {
           const b = blocks.get(utf.decode(u.subarray(r.s[find(2)], r.e[find(2)])).trim().toUpperCase()), i = find(10), j = find(20); if (b.mode === 'xref') return;
           if (b.mode === 'world') { const n = back(b), o = this.b; if (b.still) { if (o && (back(o)[0] !== o.at.x || o.new[1] !== o.at.y)) { set(r, i, (n[0] - (o.new[0] - o.bx)).toFixed(6)); set(r, j, (n[1] - (o.new[1] - o.by)).toFixed(6)); } return; } }
@@ -456,7 +461,7 @@ globalThis.D23Dxf = (() => {
       if (outlined) notes.push(`${many(outlined, 'region was', 'regions were')} written as closed polylines with the same corners, on the same layer. To make a region again, use the REGION command in your CAD software.`);
       notes.push('Layers, colours, block symbols, text and heights were kept as they were.');
       const world = [...blocks.values()].filter(b => b.mode === 'world' && !/^\*D/.test(b.name)).length; if (world) notes.push(`${many(world, 'block holds', 'blocks hold')} real coordinates, so the contents were converted too.`);
-      return { from: src, data: out.slice(0, len), notes, warn, draw, dots, first, areas: [], counts: [['Objects', entities], ['Coordinates', count]] };
+      return { from: src, data: out.slice(0, len), notes, warn, draw, dots, first, areas, shape: 'Closed polyline', counts: [['Objects', entities], ['Coordinates', count]] };
     }
   }
   return { convertDxf, records, walk };

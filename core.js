@@ -246,7 +246,32 @@ globalThis.D23 = (() => {
   function must(e, nn, name) {
     const p = convert(e, nn);
     if (!p) throw fail(`${name} (${e}, ${nn}) is ${outside(SRC)}. ${whyOutside(e, nn)} Nothing was converted.`);
-    return p;
+    p.old = [e, nn]; return p;                               // kept for the report of shifts and areas
+  }
+
+  // ---- report: how far positions and areas changed -------------------------
+  /** Area inside a closed line, positive when it runs anticlockwise. bulge: how much each side curves (DXF code 42), if it does. */
+  function ringArea(q, bulge) {
+    let s = 0; const o = q[0], n = q.length;
+    for (let i = 0; i < n; i++) {
+      const a = q[i], b = q[(i + 1) % n], k = bulge?.[i] || 0; s += ((a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1])) / 2;
+      if (k) { const c = Math.hypot(b[0] - a[0], b[1] - a[1]), t = 4 * Math.atan(k), r = c * (1 + k * k) / (4 * k); s += r * r * (t - Math.sin(t)) / 2; }
+    }
+    return s;
+  }
+  /** Can an area in system s be compared in square metres? */
+  const metres = s => !s.deg && s.datum !== 'other';
+  /** The shift on the ground at one point: from where its old latitude and longitude would be on the new grid, to its new place. Null when the shift grid was not used. */
+  function shiftAt(old, q, s) { if (!s.grid || !s.inv) return null; const a = BNG.forward(...s.inv(...old)), e = q[0] - a[0], n = q[1] - a[1]; return { e, n, d: Math.hypot(e, n) }; }
+  /** What changed in one result of a conversion.
+      moved: 'grid' (shift grid used), 'none' (no datum shift is applied) or 'unknown' (the route goes through the map engine). */
+  function changes(r) {
+    const pts = [], add = p => { if (p.old) pts.push(p); }; r.dots.forEach(add); r.draw.forEach(l => l.forEach(add)); r.spots?.forEach(add);
+    const s = r.from, step = Math.max(1, Math.ceil(pts.length / 20000)), out = { moved: s.datum === 'other' ? 'unknown' : s.grid ? 'grid' : 'none', grid: s.deg ? null : [r.first[2][0] - r.first[1][0], r.first[2][1] - r.first[1][1]], first: shiftAt(r.first[1], r.first[2], s), points: 0, every: step === 1, min: Infinity, max: 0, mean: 0 };
+    for (let i = 0; i < pts.length; i += step) { const v = shiftAt(pts[i].old, pts[i], pts[i].src || s); if (!v) continue; out.points++; out.min = Math.min(out.min, v.d); out.max = Math.max(out.max, v.d); out.mean += v.d; }
+    if (out.points) out.mean /= out.points;
+    const both = r.areas.filter(a => a[1] !== null); out.area = both.length ? { n: both.length, before: both.reduce((t, a) => t + a[1], 0), after: both.reduce((t, a) => t + a[2], 0) } : null;
+    return out;
   }
 
   const PRJ = 'PROJCS["DrukRef23_BNG2023",GEOGCS["GCS_DrukRef23",DATUM["D_National_Reference_Frame_of_Bhutan_2023",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",200000.0],PARAMETER["Central_Meridian",90.0],PARAMETER["Standard_Parallel_1",27.65],PARAMETER["Standard_Parallel_2",26.9],PARAMETER["Latitude_Of_Origin",27.5],UNIT["Meter",1.0],AUTHORITY["EPSG",11341]]';
@@ -386,7 +411,7 @@ globalThis.D23 = (() => {
     if (u.length < 100 || v.getInt32(0) !== 9994) throw fail('The .shp file is damaged or is not a shapefile. Nothing was converted.');
     const end = Math.min(u.length, v.getInt32(24) * 2), draw = [], dots = [], box = [Infinity, Infinity, -Infinity, -Infinity];
     if (v.getInt32(24) * 2 > u.length) throw fail('The .shp file is cut short. Nothing was converted.');
-    let pos = 100, rec = 0, count = 0, first = null;
+    let pos = 100, rec = 0, count = 0, first = null; const areas = [];
     const point = (o, b) => {
       const x = v.getFloat64(o, true), y = v.getFloat64(o + 8, true), q = must(x, y, `Record ${rec}`);
       if (!first) first = ['First vertex', [x, y], q];
@@ -405,13 +430,16 @@ globalThis.D23 = (() => {
         for (let i = 0; i < n; i++) q.push(point(at + i * 16, b));
         if (n) b.forEach((x, i) => v.setFloat64(s + 4 + i * 8, x, true));
         if (multi) for (const p of q) dots.push(p);
-        else for (let i = 0; i < np; i++) draw.push(q.slice(v.getInt32(s + 44 + i * 4, true), i + 1 < np ? v.getInt32(s + 48 + i * 4, true) : n));
+        else {
+          const parts = Array.from({ length: np }, (_, i) => q.slice(v.getInt32(s + 44 + i * 4, true), i + 1 < np ? v.getInt32(s + 48 + i * 4, true) : n)); draw.push(...parts);
+          if (base === 5) { const sum = f => Math.abs(parts.reduce((t, l) => l.length ? t + ringArea(l.map(f)) : t, 0)); areas.push([`Record ${rec}`, metres(SRC) ? sum(p => p.old) : null, sum(p => p)]); }      // holes run the other way round, so they are taken off
+        }
       } else throw fail(`Shape type ${type} is not supported. Nothing was converted.`);
       pos = s + len;
     }
     if (!count) throw fail('This shapefile has no shapes in it. Nothing was converted.');
     box.forEach((x, i) => v.setFloat64(36 + i * 8, x, true));
-    return { data: u, head: u.slice(36, 68), draw, dots, first, z: v.getInt32(32, true) > 10 && v.getInt32(32, true) < 20, counts: [['Vertices', count]] };
+    return { data: u, head: u.slice(36, 68), draw, dots, areas, first, z: v.getInt32(32, true) > 10 && v.getInt32(32, true) < 20, counts: [['Vertices', count]] };
   }
   function dbfInfo(u) {
     const v = new DataView(u.buffer, u.byteOffset, u.byteLength), out = [], n = v.getUint16(8, true);
@@ -442,7 +470,7 @@ globalThis.D23 = (() => {
     } else warn.push('There is no .dbf file, so the attribute table is missing.');
     if (!files.has('shx')) warn.push('There is no .shx file. Most GIS software needs it. Add it and convert again.');
     if (r.z) notes.push('Heights (Z values) were kept unchanged.');
-    return { from: src, files: out, notes, warn, draw: r.draw, dots: r.dots, first: r.first, counts: r.counts, areas: [] };
+    return { from: src, files: out, notes, warn, draw: r.draw, dots: r.dots, first: r.first, counts: r.counts, areas: r.areas, shape: 'Polygon' };
   }
 
   // ---- CSV / text points -------------------------------------------------
@@ -560,5 +588,5 @@ globalThis.D23 = (() => {
     return new Uint8Array(await new Blob([...parts, ...dir, b]).arrayBuffer());
   }
 
-  return { loadGrid, gsb, convert, where, areaScale, whyOutside, outside, LIST, source, fits, detect, placeAt, loadPlaces, settle, using, must, describe, pick, about, deg, DR03, convertXml, convertShapefile, convertCsv, unzip, zip, PRJ };
+  return { loadGrid, gsb, convert, where, areaScale, ringArea, metres, changes, whyOutside, outside, LIST, source, fits, detect, placeAt, loadPlaces, settle, using, must, describe, pick, about, deg, DR03, convertXml, convertShapefile, convertCsv, unzip, zip, PRJ };
 })();

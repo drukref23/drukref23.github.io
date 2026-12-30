@@ -18,7 +18,7 @@ globalThis.D23Gis = gdal => {
     return { ...s, inv(x, y) { if (xy[2 * i] !== x || xy[2 * i + 1] !== y) throw new Error('positions out of order'); const g = [ll[2 * i + 1] * RAD, ll[2 * i] * RAD]; i++; return g; } };
   }
   /** DrukRef23 coordinates of a list of points in system s (null where a point cannot be converted). */
-  async function many(s, pts) { const t = s.inv ? s : await played(s, pts.flatMap(p => [p[0], p[1]]), pts.map(p => p[2] || 0)); return pts.map(p => D23.convert(p[0], p[1], t)); }
+  async function many(s, pts) { const t = s.inv ? s : await played(s, pts.flatMap(p => [p[0], p[1]]), pts.map(p => p[2] || 0)); return pts.map(p => { const q = D23.convert(p[0], p[1], t); if (q) q.old = [p[0], p[1]]; return q; }); }
   /** Runs an XML, shapefile or CSV conversion. When the map engine is needed, the first pass collects the coordinates and the second uses the answers. */
   async function simple(f, opt) {
     let s = null; const xy = [], first = f({ ...opt, wrap: x => { s = x; return { ...x, inv: (a, b) => { xy.push(a, b); return [27.5 * RAD, 90 * RAD]; } }; } });
@@ -101,7 +101,7 @@ globalThis.D23Gis = gdal => {
       // check the result: same layers, same records, and coordinates against core.js
       const after = await gdal('vectorInfo', dst), found = new Map(after.layers.map(l => [l.name, l]));
       for (const l of layers) { const m = found.get(l.name); if (!m || m.featureCount !== l.n) throw fail(`Layer ${l.name} did not copy completely (${m ? m.featureCount : 0} of ${l.n} records). Nothing was converted.`); }
-      const draw = [], dots = []; let first = null, checked = 0; const told = new Set();
+      const draw = [], dots = [], areas = [], flat = l => /polygon/i.test(l.type) && !curved.includes(l); let first = null, checked = 0; const told = new Set();
       for (const l of spatial) {
         if (!l.n || l.sys === 'new') continue;
         const shape = async (path, f) => { const as = ['-f', 'GeoJSON', '-limit', '20000', '-select', '', '-lco', 'COORDINATE_PRECISION=' + (l.src.deg ? 12 : 6)]; try { await gdal('vector', f, path, [...as, l.name]); } catch (e) { if (!/unsupported as a GeoJSON/.test(e?.message)) throw e; if (!curved.includes(l)) curved.push(l); await gdal('drop', f); await gdal('vector', f, path, [...as, '-nlt', /polygon|surface/i.test(l.type) ? 'MULTIPOLYGON' : 'MULTILINESTRING', l.name]); } const t = new TextDecoder().decode((await gdal('read', f))[0][1]); await gdal('drop', f); return JSON.parse(t).features.map(x => x.geometry).filter(Boolean); };
@@ -109,10 +109,14 @@ globalThis.D23Gis = gdal => {
         const lines = (g, out) => { if (g.type === 'GeometryCollection') g.geometries.forEach(x => lines(x, out)); else (function down(c) { if (!c.length) return; if (typeof c[0] === 'number') out.push([c]); else if (typeof c[0][0] === 'number') out.push(c); else c.forEach(down); })(g.coordinates); return out; };
         const la = a.flatMap(g => lines(g, [])), lb = b.flatMap(g => lines(g, []));
         if (la.length !== lb.length) throw fail(`Layer ${l.name} did not pass the check after conversion. Nothing was converted.`);
+        if (flat(l)) {                                       // each record: its outlines less its holes
+          const size = g => g.type === 'GeometryCollection' ? g.geometries.reduce((t, x) => t + size(x), 0) : (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []).reduce((t, p) => t + p.reduce((u, ring, i) => ring.length ? u + (i ? -1 : 1) * Math.abs(D23.ringArea(ring)) : u, 0), 0);
+          b.forEach((g, i) => areas.push([`${l.name}, record ${i + 1}`, D23.metres(l.src) ? size(a[i]) : null, size(g)]));
+        }
         const bad = () => fail(`Layer ${l.name} did not pass the check after conversion. Nothing was converted.`), Q = [], V = [];
         lb.forEach((p, i) => {                               // curves are drawn as short lines, so only their ends can be compared
           const all = la[i], q = exact ? all : [all[0], all.at(-1)], r = exact ? p : [p[0], p.at(-1)]; if (q.length !== r.length) throw bad();
-          for (const v of q) Q.push(v); for (const v of r) V.push(v);
+          for (const v of q) Q.push(v); for (const v of r) V.push(v); q.forEach((v, j) => { r[j].old = [v[0], v[1]]; r[j].src = l.src; });
           if (/Point/i.test(l.type) || p.length === 1) dots.push(...p); else draw.push(p);
         });
         (await many(l.src, Q)).forEach((w, j) => { if (!w) throw fail(`Layer ${l.name} has a point (${Q[j][0]}, ${Q[j][1]}) that is ${D23.outside(l.src)}. ${D23.whyOutside(Q[j][0], Q[j][1], l.src)} Nothing was converted.`); if (Math.hypot(w[0] - V[j][0], w[1] - V[j][1]) > 0.001) throw bad(); checked++; if (!first) first = [`${l.name}, first point`, Q[j].slice(0, 2), w, l.src]; });
@@ -132,7 +136,7 @@ globalThis.D23Gis = gdal => {
       if (spatial.some(l => /Z/.test(String(l.type).replace(/^.*?(Z?M?)$/, '$1')))) notes.push('Heights (Z values) were kept unchanged.');
       notes.push(`${checked.toLocaleString('en-US')} converted points were checked against a ${from.every(s => s.inv) ? 'second, separate calculation' : 'second calculation'}. All agree within 1 mm.`);
       const out = (await gdal('read', dst)).map(([n, b]) => [n ? `${name}/${n}` : name, b]);
-      return { from: first[3], all: from, files: out, stem, kept: kept.length, notes, warn, draw, dots, first, areas: [], counts: [['Layers', layers.length], ['Records', layers.reduce((s, l) => s + l.n, 0)]] };
+      return { from: first[3], all: from, files: out, stem, kept: kept.length, notes, warn, draw, dots, first, areas, shape: 'Polygon', some: spatial.some(l => l.sys !== 'new' && l.n > 20000 && /polygon/i.test(l.type)), curved: spatial.some(l => /polygon|surface/i.test(l.type) && curved.includes(l)), counts: [['Layers', layers.length], ['Records', layers.reduce((s, l) => s + l.n, 0)]] };
     } catch (e) { throw reason(e, what); } finally { await gdal('drop', dir).catch(() => { }); }
   }
 
@@ -169,7 +173,7 @@ globalThis.D23Gis = gdal => {
       const png = dir + '/p.png', c = Math.min(1, 1000 / Math.max(...o.size)), rgb = bands.length >= 3 && t === 'Byte';
       let image = null;
       try { await gdal('picture', png, dst, ['-of', 'PNG', '-outsize', String(Math.max(1, Math.round(o.size[0] * c))), String(Math.max(1, Math.round(o.size[1] * c))), ...(rgb ? ['-b', '1', '-b', '2', '-b', '3'] : ['-b', '1', ...(o.bands[0].colorTable || o.bands[0].computedMin === undefined ? [] : ['-ot', 'Byte', '-scale', String(o.bands[0].computedMin), String(o.bands[0].computedMax + 1e-6), '1', '255', '-a_nodata', '0'])])]); image = (await gdal('read', png))[0][1]; } catch { /* the picture is only a preview */ }
-      return { from: s, files: [[stem + '.tif', (await gdal('read', dst))[0][1]]], stem, notes, warn, image, draw: [], dots: [], first: ['Centre', mid, centre], areas: [], counts: [['Pixels', o.size[0] * o.size[1]], ['Bands', o.bands.length]] };
+      return { from: s, files: [[stem + '.tif', (await gdal('read', dst))[0][1]]], stem, notes, warn, image, draw: [], dots: [], spots: conv, first: ['Centre', mid, centre], areas: [], counts: [['Pixels', o.size[0] * o.size[1]], ['Bands', o.bands.length]] };
     } catch (e) { throw reason(e, what); } finally { await gdal('drop', dir).catch(() => { }); }
   }
   return { vector, raster, simple, custom, many };

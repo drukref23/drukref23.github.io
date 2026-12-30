@@ -58,7 +58,7 @@ ul{margin:0;padding-inline-start:20px}li{margin:4px 0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:start;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);font-size:15px}
-th{font-weight:500;color:var(--mute)}
+th{font-weight:500;color:var(--mute)}.change{display:grid;gap:8px}.change h4{margin:0;font-size:16px}
 .name{overflow-wrap:anywhere}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .big{font-size:clamp(22px,3vw,30px);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
@@ -154,7 +154,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <li>Dzongkhag grids look alike in numbers. A wrong choice moves the data by kilometres, so check the location shown.</li></ul></div>
       <div><h2>What changes in a file</h2><ul>
         <li>All coordinates. In a CSV with latitude and longitude, those two columns become northing and easting.</li>
-        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li>
+        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li><li>Each result shows the position shift, and the area of parcels, polygons and closed polylines before and after.</li>
         <li>Heights, codes, groups and attribute records stay as they were. Missing heights stay blank.</li>
         <li>In a GeoDatabase or GeoPackage, layers already in DrukRef23 are copied unchanged and listed for you to check.</li></ul></div>
       <div><h2>GeoDatabase, GeoPackage and raster</h2><ul>
@@ -549,6 +549,31 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     which.forEach(x => S.answers.set(x.key, k)); go.disabled = true; take(S.files, which.map(x => x.key));
   });
 
+  /** The report of what changed, as { shift: [rows], area: [rows], text }, for the page and for the text report. */
+  const sign = (v, d = 3) => (v < 0 ? '\u2212' : '+') + num(Math.abs(v), d), pct = (a, b) => a ? sign((b - a) / a * 100, 4) + '%' : '';
+  const way = (e, n) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(Math.atan2(e, n) / Math.PI * 4 + 8) % 8];
+  function changed(d) {
+    const c = d.change ??= D23.changes(d), shift = [], said = [], area = []; let why = '';
+    if (c.grid) shift.push(['Coordinate numbers', sign(c.grid[0]), sign(c.grid[1]), '']);
+    if (c.first) shift.push(['Shift on the ground', sign(c.first.e), sign(c.first.n), num(c.first.d) + ' m']);
+    if (c.first) said.push(`On the ground, the DrukRef23 position of this point is ${num(c.first.d)} m to the ${way(c.first.e, c.first.n)} of its old one, because the two reference systems differ.`);
+    if (c.points > 1) said.push(`Over ${c.points.toLocaleString('en-US')} ${d.image ? 'positions across the raster' : c.every ? 'positions' : 'positions spread over the file'}: smallest ${num(c.min)} m, largest ${num(c.max)} m, average ${num(c.mean)} m.`);
+    if (c.moved === 'none') said.push('No shift on the ground was applied, because this data was placed directly on DrukRef23.');
+    if (c.moved === 'unknown') said.push('The shift on the ground cannot be shown for this system.');
+    if (c.grid) said.push('The coordinate numbers change much more, because the new grid counts from a different starting point.');
+    if (c.area) { const a = c.area; area.push([a.n === 1 ? d.areas.find(x => x[1] !== null)[0] : `Total of ${a.n.toLocaleString('en-US')}`, num(a.before), num(a.after), sign(a.after - a.before), pct(a.before, a.after)]); why = 'The land has not grown or shrunk. The two map grids have a slightly different scale.'; if (a.n > 1) why += ' The total counts every shape, also where they overlap.'; }
+    else if (d.areas.length) why = d.from.deg ? 'The original is in degrees, so it has no area in square metres to compare with.' : 'The original may not be in metres, so the areas cannot be compared.';
+    else if (!d.image) why = d.shape || d.counts.some(x => x[0] === 'Parcels') ? 'There are no closed shapes with an area to compare.' : 'This file has no parcels or closed shapes, so there is no area to compare.';
+    if (d.some) why += ' Only the first 20,000 records of each layer are counted.'; if (d.curved) why += ' Layers with true curves are not counted.'; if (d.shape === 'Closed polyline' && d.areas.length) why += ' Only closed polylines are counted, not circles, hatches or shapes inside block symbols.';
+    return { shift, said, area, why };
+  }
+  const changeHtml = d => {
+    const { shift, said, area, why } = changed(d), kind = d.shape || 'Parcel', row = r => `<tr>${r.map((x, i) => `<td${i ? '' : ' class="name"'}>${esc(x)}</td>`).join('')}</tr>`;
+    return `<div class="change"><h4>Position shift</h4>${shift.length ? `<div class="scroll"><table><thead><tr><th>${esc(d.first[0])}</th><th>Easting</th><th>Northing</th><th>Distance</th></tr></thead><tbody>${shift.map(row).join('')}</tbody></table></div>` : ''}<p class="small">${esc(said.join(' '))}</p></div>
+      ${area.length || why ? `<div class="change"><h4>Area change</h4>${area.length ? `<div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (m²)</th><th>After (m²)</th><th>Change (m²)</th><th>Change</th></tr></thead><tbody>${area.map(row).join('')}</tbody></table></div>` : ''}<p class="small">${esc(why)}</p>${d.areas.length > 1 || d.areas.length && !area.length ? `<details><summary>Each ${kind.toLowerCase()} (${d.areas.length.toLocaleString('en-US')})</summary><div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (m²)</th><th>After (m²)</th><th>Change (m²)</th><th>Change</th></tr></thead><tbody>${d.areas.slice(0, 500).map(a => row(a[1] === null ? [a[0], '', num(a[2]), '', ''] : [a[0], num(a[1]), num(a[2]), sign(a[2] - a[1]), pct(a[1], a[2])])).join('')}</tbody></table></div>${d.areas.length > 500 ? '<p class="small">The first 500 are shown.</p>' : ''}</details>` : ''}</div>` : ''}`;
+  };
+  const changeText = d => { const { shift, said, area, why } = changed(d); return [...shift.map(r => `${r[0]}: easting ${r[1]}, northing ${r[2]}${r[3] ? ', distance ' + r[3] : ''}`), ...said, ...area.map(r => `Area, ${r[0]}: ${r[1]} m2 before, ${r[2]} m2 after, change ${r[3]} m2 (${r[4]})`), why].filter(Boolean).map(t => 'Change: ' + t.replace(/\u2212/g, '-')); };
+
   function render() {
     const { done, answers } = S;
     $('empty').hidden = done.length > 0; $('list').hidden = !done.length;
@@ -562,10 +587,9 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       return `<div class="item"><h3 class="name">${esc(d.name)}</h3><p><b class="${d.left ? 'bad' : 'good'}">${d.left ? `Converted without ${d.left} ${d.left === 1 ? 'object' : 'objects'}.` : d.kept ? 'Converted, except the layers already in DrukRef23.' : 'Fully converted.'}</b> ${d.counts.map(c => `${esc(c[0])}: ${c[1].toLocaleString('en-US')}`).join(', ')}</p>
       ${d.image ? `<img class="pic" src="${d.url ??= URL.createObjectURL(new Blob([d.image], { type: 'image/png' }))}" alt="Preview of the converted raster">` : `<canvas class="plot" data-i="${i}" role="img" aria-label="Drawing of the converted data"></canvas>`}
       <div class="scroll"><table><thead><tr><th>${esc(d.first[0])}</th><th>Easting${g ? ' or longitude' : ''}</th><th>Northing${g ? ' or latitude' : ''}</th></tr></thead><tbody><tr><td class="name">${esc(d.from.name)}</td><td>${u(d.first[1][0])}</td><td>${u(d.first[1][1])}</td></tr><tr><td>DrukRef23</td><td>${num(d.first[2][0])}</td><td>${num(d.first[2][1])}</td></tr></tbody></table></div>
-      <p class="small">Location: ${ll[0].toFixed(5)}° N, ${ll[1].toFixed(5)}° E. Check that this is the right place.</p>${redo}
+      <p class="small">Location: ${ll[0].toFixed(5)}° N, ${ll[1].toFixed(5)}° E. Check that this is the right place.</p>${changeHtml(d)}${redo}
       ${d.warn.length ? `<div><b>Check these</b><ul>${d.warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
-      ${d.notes.length ? `<div><b>Good to know</b><ul>${d.notes.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
-      ${d.areas.length ? `<details><summary>Parcel areas before and after (${d.areas.length})</summary><div class="scroll"><table><thead><tr><th>Parcel</th><th>Before</th><th>After</th></tr></thead><tbody>${d.areas.slice(0, 500).map(a => `<tr><td class="name">${esc(a[0])}</td><td>${num(a[1])}</td><td>${num(a[2])}</td></tr>`).join('')}</tbody></table></div><p class="small">In the units of the original file${d.areas.length > 500 ? '. The first 500 are shown' : ''}.</p></details>` : ''}</div>`;
+      ${d.notes.length ? `<div><b>Good to know</b><ul>${d.notes.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).join('');
     if (good.length === 1) $('list').querySelector('.plot,.pic')?.after(...bar);      // one result: right below its picture. Several: below them all
     actions(); paint();
@@ -604,7 +628,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     $('copybox').hidden = !(blocked && good.length);
     if (blocked) { $('copies').replaceChildren(...good.flatMap(d => d.files.filter(f => /\.(xml|csv|txt)$/.test(f[0])).map(f => { const b = document.createElement('button'); b.textContent = 'Copy ' + f[0]; b.onclick = async () => { try { await navigator.clipboard.writeText(new TextDecoder().decode(f[1])); $('saved').textContent = 'Copied.'; } catch { $('saved').textContent = 'Copying was blocked by the browser.'; } }; return b; }))); if (!$('copies').children.length) $('copies').textContent = 'This type of file cannot be copied as text.'; }
   }
-  const report = (good, x) => good.map(d => [d.name, `Converted from ${(d.all || [d.from]).map(s => s.name + (s.grid ? ' (with d03tod23.gsb)' : '')).join(', ')} to DrukRef23 / BNG2023 (EPSG:11341)`, `Date: ${new Date().toLocaleString('en-GB')}`, ...d.counts.map(c => `${c[0]}: ${c[1]}`), `${d.first[0]}: ${d.first[1].map(v => num(v, d.from.deg ? 9 : 3)).join(', ')} -> ${d.first[2].map(v => num(v)).join(', ')}`, ...d.warn.map(w => 'CHECK: ' + w), ...d.notes.map(w => 'Note: ' + w), ...(d.made?.[x]?.notes || []).map(w => 'Note: ' + w)].join('\r\n')).join('\r\n\r\n');
+  const report = (good, x) => good.map(d => [d.name, `Converted from ${(d.all || [d.from]).map(s => s.name + (s.grid ? ' (with d03tod23.gsb)' : '')).join(', ')} to DrukRef23 / BNG2023 (EPSG:11341)`, `Date: ${new Date().toLocaleString('en-GB')}`, ...d.counts.map(c => `${c[0]}: ${c[1]}`), `${d.first[0]}: ${d.first[1].map(v => num(v, d.from.deg ? 9 : 3)).join(', ')} -> ${d.first[2].map(v => num(v)).join(', ')}`, ...changeText(d), ...d.warn.map(w => 'CHECK: ' + w), ...d.notes.map(w => 'Note: ' + w), ...(d.made?.[x]?.notes || []).map(w => 'Note: ' + w)].join('\r\n')).join('\r\n\r\n');
   /** ext: for drawings, the kind asked for. A drawing without it is given in the kind it has. */
   const save = async ext => {
     const my = S, good = S.done.filter(d => !d.error && (S.k !== 'xml' || d.more?.[ext] || d.files.some(f => f[0].endsWith(ext)))), said = []; if (!good.length) return;
