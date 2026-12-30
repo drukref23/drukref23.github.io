@@ -154,7 +154,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <li>Dzongkhag grids look alike in numbers. A wrong choice moves the data by kilometres, so check the location shown.</li></ul></div>
       <div><h2>What changes in a file</h2><ul>
         <li>All coordinates. In a CSV with latitude and longitude, those two columns become northing and easting.</li>
-        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li><li>Each result shows the position shift, and the area of parcels, polygons and closed polylines before and after.</li>
+        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li><li>Each result shows the area of parcels, polygons and closed polylines before and after.</li>
         <li>Heights, codes, groups and attribute records stay as they were. Missing heights stay blank.</li>
         <li>In a GeoDatabase or GeoPackage, layers already in DrukRef23 are copied unchanged and listed for you to check.</li></ul></div>
       <div><h2>GeoDatabase, GeoPackage and raster</h2><ul>
@@ -169,7 +169,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <li>DWG files from AutoCAD R13 to the 2018 format, which newer versions still use, can be read. Two-colour gradient fills become a single colour, and hidden data from add-on programs is left out. Compare the result with your original drawing.</li>
         <li>Layers, colours, line types, block symbols, hatches and printed sheets are kept. Coordinates change, and turned text, symbols and arcs turn slightly with the new grid.</li>
         <li>Words are not changed. If the drawing has coordinates, areas or grid labels written as text, correct them yourself.</li>
-        <li>A block used as a symbol, or a large block used more than once or turned, moves as one piece. If its edges end up more than 5 mm off, the page tells you by how much. Above 10 cm, the page stops and asks: explode the block first, or accept it. Above 1 m, the file is stopped and you are asked to explode the block.</li>
+        <li>A block used as a symbol, or a large block used more than once or turned, moves as one piece. If its edges end up more than 5 mm off, the page tells you by how much. Up to 40 mm is allowed. Above 40 mm, the drawing is not converted: explode the block in your CAD software first.</li>
         <li>Flat regions become closed polylines with the same corners. Drawings with 3D solids or tables are stopped. Explode those objects, save and try again.</li>
         <li>Objects of other programs, such as Civil 3D alignments and labels, cannot be read here. The page lists them and asks you: get a plain drawing from someone with that program (EXPORTTOAUTOCAD in Civil 3D), or convert without them. They are never left out without your answer.</li>
         <li>Drawings must be in metres. A DXF must be a normal (ASCII) one. Binary DXF and DGN cannot be read.</li></ul></div>
@@ -411,7 +411,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
   const goOn = () => { if (job?.stopped) throw new Error('stopped'); };
   const stamp = n => n.replace(/\.[^.]+$/, '').split('/').pop() + '_DrukRef23';
   /** my: the tab. my.asked and my.answers: files that do not name their projection, what was asked, and the key chosen.
-      my.without: drawings to convert without the objects of other programs in them, because the viewer said so, or with large blocks that are over the limit. */
+      my.without: drawings to convert without the objects of other programs in them, because the viewer said so. */
   async function convertAll(files, opt, kept, my) {
     const { asked, answers } = my;
     const all = [], out = [], used = new Set([...kept.values()].map(d => d.base));
@@ -422,7 +422,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     const run = async (name, key, f) => {
       if (kept.has(key)) return void out.push(kept.get(key));  // unchanged since the last answer
       status(`Converting ${name}…`, '', my); await drawn(); goOn();
-      let hit; try { const r = await f({ ...opt, confirm: true, label: name, without: ['proxy', 'stray', 'wide'].filter(k => my.without.has(k + '|' + key)), found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, leave: e.leave, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
+      let hit; try { const r = await f({ ...opt, confirm: true, label: name, without: ['proxy', 'stray'].filter(k => my.without.has(k + '|' + key)), found: x => { hit = x; asked.set(key, x); }, unnamed: answers.has(key) ? D23.source(answers.get(key), opt.via) : undefined }); let base = r.stem, k = 2; while (used.has(base)) base = r.stem + '_' + k++; used.add(base); r.files = r.files.map(([n, b]) => [base + n.slice(r.stem.length), b]); goOn(); out.push({ name, key, base, detected: !!hit, ...r }); } catch (e) { goOn(); if (e.ask) asked.set(key, e); out.push({ name, key, ask: !!e.ask, leave: e.leave, error: e.plain ? e.message : 'This file could not be read. It may be damaged. Nothing was converted.' }); } };
     const shp = new Map(), rest = [], gdbs = new Map(), rasters = [], left = [], shpStems = new Set(all.filter(f => /\.shp$/i.test(f[0])).map(f => f[0].slice(0, -4).toLowerCase()));
     for (const [n, b] of all) { const m = /^((?:.*\/)?[^/]+\.gdb)\/([^/]+)$/i.exec(n); if (m) { if (!/\.lock$/i.test(m[2])) { if (!gdbs.has(m[1])) gdbs.set(m[1], []); gdbs.get(m[1]).push([m[2], b]); } } else if (/\.(tiff?|img|asc|bil|bip|bsq|flt)$/i.test(n)) rasters.push({ n, b, side: [] }); else left.push([n, b]); }
     for (const f of left) {                                  // a raster's own .tfw, .prj, .hdr and .aux.xml go with it
@@ -513,14 +513,6 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
   }
   /** The choice shown for a drawing with objects of another program, such as Civil 3D. They are never left out without this answer. */
   function leaving(d, i) {
-    if (d.leave.id === 'wide') {
-      const { count, kinds, limit } = d.leave, one = count === 1;
-      return `<fieldset class="ask" data-i="${i}"><legend>${one ? 'One large block' : count + ' large blocks'} would be more than ${limit} off</legend><p>${one ? 'This block moves' : 'These blocks move'} as one piece, so the middle is right but the outer edges are not exact. Nothing has been converted yet.</p>
-      <div class="scroll"><table><thead><tr><th>Block</th><th>Layer</th><th>How many</th><th>Edges off by about</th></tr></thead><tbody>${kinds.map(k => `<tr><td class="name">${esc(k.name)}</td><td class="name">${esc(k.layer)}</td><td>${k.n}</td><td>${k.mm} mm</td></tr>`).join('')}</tbody></table></div>
-      <p><b>If you need it within ${limit}:</b> open the drawing in your CAD software, use EXPLODE on ${one ? 'this block' : 'these blocks'}, save, and add the file here again.</p>
-      <p><b>If this is close enough:</b> continue. Nothing is left out, and the result says how far off the edges can be.</p>
-      <div class="row"><button class="pri" data-without>Accept and convert</button></div></fieldset>`;
-    }
     if (d.leave.id === 'stray') {
       const { count, kinds, where } = d.leave, one = count === 1;
       return `<fieldset class="ask" data-i="${i}"><legend>${one ? 'One object lies' : count + ' objects lie'} far away from the drawing</legend><p>${one ? 'It is' : 'They are'} so far from the rest that ${one ? 'it' : 'they'} cannot be in ${esc(where)}. Often such objects were left there by accident. Nothing has been converted yet.</p>
@@ -549,30 +541,21 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     which.forEach(x => S.answers.set(x.key, k)); go.disabled = true; take(S.files, which.map(x => x.key));
   });
 
-  /** The report of what changed, as { shift: [rows], area: [rows], text }, for the page and for the text report. */
+  /** The report of area changes, as { area: [rows], why }, for the page and for the text report. */
   const sign = (v, d = 3) => (v < 0 ? '\u2212' : '+') + num(Math.abs(v), d), pct = (a, b) => a ? sign((b - a) / a * 100, 4) + '%' : '';
-  const way = (e, n) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(Math.atan2(e, n) / Math.PI * 4 + 8) % 8];
   function changed(d) {
-    const c = d.change ??= D23.changes(d), shift = [], said = [], area = []; let why = '';
-    if (c.grid) shift.push(['Coordinate numbers', sign(c.grid[0]), sign(c.grid[1]), '']);
-    if (c.first) shift.push(['Shift on the ground', sign(c.first.e), sign(c.first.n), num(c.first.d) + ' m']);
-    if (c.first) said.push(`On the ground, the DrukRef23 position of this point is ${num(c.first.d)} m to the ${way(c.first.e, c.first.n)} of its old one, because the two reference systems differ.`);
-    if (c.points > 1) said.push(`Over ${c.points.toLocaleString('en-US')} ${d.image ? 'positions across the raster' : c.every ? 'positions' : 'positions spread over the file'}: smallest ${num(c.min)} m, largest ${num(c.max)} m, average ${num(c.mean)} m.`);
-    if (c.moved === 'none') said.push('No shift on the ground was applied, because this data was placed directly on DrukRef23.');
-    if (c.moved === 'unknown') said.push('The shift on the ground cannot be shown for this system.');
-    if (c.grid) said.push('The coordinate numbers change much more, because the new grid counts from a different starting point.');
+    const c = d.change ??= { area: D23.changes(d) }, area = []; let why = '';
     if (c.area) { const a = c.area; area.push([a.n === 1 ? d.areas.find(x => x[1] !== null)[0] : `Total of ${a.n.toLocaleString('en-US')}`, num(a.before), num(a.after), sign(a.after - a.before), pct(a.before, a.after)]); why = 'The land has not grown or shrunk. The two map grids have a slightly different scale.'; if (a.n > 1) why += ' The total counts every shape, also where they overlap.'; }
     else if (d.areas.length) why = d.from.deg ? 'The original is in degrees, so it has no area in square metres to compare with.' : 'The original may not be in metres, so the areas cannot be compared.';
     else if (!d.image) why = d.shape || d.counts.some(x => x[0] === 'Parcels') ? 'There are no closed shapes with an area to compare.' : 'This file has no parcels or closed shapes, so there is no area to compare.';
     if (d.some) why += ' Only the first 20,000 records of each layer are counted.'; if (d.curved) why += ' Layers with true curves are not counted.'; if (d.shape === 'Closed polyline' && d.areas.length) why += ' Only closed polylines are counted, not circles, hatches or shapes inside block symbols.';
-    return { shift, said, area, why };
+    return { area, why };
   }
   const changeHtml = d => {
-    const { shift, said, area, why } = changed(d), kind = d.shape || 'Parcel', row = r => `<tr>${r.map((x, i) => `<td${i ? '' : ' class="name"'}>${esc(x)}</td>`).join('')}</tr>`;
-    return `<div class="change"><h4>Position shift</h4>${shift.length ? `<div class="scroll"><table><thead><tr><th>${esc(d.first[0])}</th><th>Easting</th><th>Northing</th><th>Distance</th></tr></thead><tbody>${shift.map(row).join('')}</tbody></table></div>` : ''}<p class="small">${esc(said.join(' '))}</p></div>
-      ${area.length || why ? `<div class="change"><h4>Area change</h4>${area.length ? `<div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (m²)</th><th>After (m²)</th><th>Change (m²)</th><th>Change</th></tr></thead><tbody>${area.map(row).join('')}</tbody></table></div>` : ''}<p class="small">${esc(why)}</p>${d.areas.length > 1 || d.areas.length && !area.length ? `<details><summary>Each ${kind.toLowerCase()} (${d.areas.length.toLocaleString('en-US')})</summary><div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (m²)</th><th>After (m²)</th><th>Change (m²)</th><th>Change</th></tr></thead><tbody>${d.areas.slice(0, 500).map(a => row(a[1] === null ? [a[0], '', num(a[2]), '', ''] : [a[0], num(a[1]), num(a[2]), sign(a[2] - a[1]), pct(a[1], a[2])])).join('')}</tbody></table></div>${d.areas.length > 500 ? '<p class="small">The first 500 are shown.</p>' : ''}</details>` : ''}</div>` : ''}`;
+    const { area, why } = changed(d), kind = d.shape || 'Parcel', row = r => `<tr>${r.map((x, i) => `<td${i ? '' : ' class="name"'}>${esc(x)}</td>`).join('')}</tr>`;
+    return `${area.length || why ? `<div class="change"><h4>Area change</h4>${area.length ? `<div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (m²)</th><th>After (m²)</th><th>Change (m²)</th><th>Change</th></tr></thead><tbody>${area.map(row).join('')}</tbody></table></div>` : ''}<p class="small">${esc(why)}</p>${d.areas.length > 1 || d.areas.length && !area.length ? `<details><summary>Each ${kind.toLowerCase()} (${d.areas.length.toLocaleString('en-US')})</summary><div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (m²)</th><th>After (m²)</th><th>Change (m²)</th><th>Change</th></tr></thead><tbody>${d.areas.slice(0, 500).map(a => row(a[1] === null ? [a[0], '', num(a[2]), '', ''] : [a[0], num(a[1]), num(a[2]), sign(a[2] - a[1]), pct(a[1], a[2])])).join('')}</tbody></table></div>${d.areas.length > 500 ? '<p class="small">The first 500 are shown.</p>' : ''}</details>` : ''}</div>` : ''}`;
   };
-  const changeText = d => { const { shift, said, area, why } = changed(d); return [...shift.map(r => `${r[0]}: easting ${r[1]}, northing ${r[2]}${r[3] ? ', distance ' + r[3] : ''}`), ...said, ...area.map(r => `Area, ${r[0]}: ${r[1]} m2 before, ${r[2]} m2 after, change ${r[3]} m2 (${r[4]})`), why].filter(Boolean).map(t => 'Change: ' + t.replace(/\u2212/g, '-')); };
+  const changeText = d => { const { area, why } = changed(d); return [...area.map(r => `Area, ${r[0]}: ${r[1]} m2 before, ${r[2]} m2 after, change ${r[3]} m2 (${r[4]})`), why].filter(Boolean).map(t => 'Change: ' + t.replace(/\u2212/g, '-')); };
 
   function render() {
     const { done, answers } = S;

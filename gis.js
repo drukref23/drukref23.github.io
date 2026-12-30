@@ -173,7 +173,7 @@ globalThis.D23Gis = gdal => {
       const png = dir + '/p.png', c = Math.min(1, 1000 / Math.max(...o.size)), rgb = bands.length >= 3 && t === 'Byte';
       let image = null;
       try { await gdal('picture', png, dst, ['-of', 'PNG', '-outsize', String(Math.max(1, Math.round(o.size[0] * c))), String(Math.max(1, Math.round(o.size[1] * c))), ...(rgb ? ['-b', '1', '-b', '2', '-b', '3'] : ['-b', '1', ...(o.bands[0].colorTable || o.bands[0].computedMin === undefined ? [] : ['-ot', 'Byte', '-scale', String(o.bands[0].computedMin), String(o.bands[0].computedMax + 1e-6), '1', '255', '-a_nodata', '0'])])]); image = (await gdal('read', png))[0][1]; } catch { /* the picture is only a preview */ }
-      return { from: s, files: [[stem + '.tif', (await gdal('read', dst))[0][1]]], stem, notes, warn, image, draw: [], dots: [], spots: conv, first: ['Centre', mid, centre], areas: [], counts: [['Pixels', o.size[0] * o.size[1]], ['Bands', o.bands.length]] };
+      return { from: s, files: [[stem + '.tif', (await gdal('read', dst))[0][1]]], stem, notes, warn, image, draw: [], dots: [], first: ['Centre', mid, centre], areas: [], counts: [['Pixels', o.size[0] * o.size[1]], ['Bands', o.bands.length]] };
     } catch (e) { throw reason(e, what); } finally { await gdal('drop', dir).catch(() => { }); }
   }
   return { vector, raster, simple, custom, many };

@@ -241,7 +241,7 @@ globalThis.D23Dxf = (() => {
   /** prj: text of a .prj file with the same name, if there is one. */
   const flattened = new WeakMap();      // drawings whose regions were already written as polylines, for when the page asks something and converts again
   function convertDxf(u, opt = {}, prj = '') {
-    const may = k => opt.without === true ? k === 'proxy' : !!opt.without?.includes(k);      // what the viewer agreed to leave out: 'proxy' (objects of other programs), 'stray' (objects far from the drawing). 'wide' leaves nothing out: large blocks may be more than LIMIT off
+    const may = k => opt.without === true ? k === 'proxy' : !!opt.without?.includes(k);      // what the viewer agreed to leave out: 'proxy' (objects of other programs), 'stray' (objects far from the drawing)
     if (may('proxy') && trimmed.has(u)) { const t = trimmed.get(u); return without(t); }
     const given = u, { count: outlined = 0 } = flattened.get(u) || {}; if (outlined) u = flattened.get(given).u;
     if (low(u.subarray(0, 14)) === 'AutoCAD Binary') throw fail('This is a binary DXF. In your CAD software, save it as a normal (ASCII) DXF and try again. Nothing was converted.');
@@ -281,7 +281,7 @@ globalThis.D23Dxf = (() => {
       for (const q of b.uses) { const i = blocks.get(q.name); if (!i) { add(q.x, q.y); continue; } const z = radius(i, seen) * q.k; if (q.unit && z < Infinity && isFinite(box(i, seen)[0])) { const w = box(i, seen); add(w[0] + q.x - i.bx, w[1] + q.y - i.by); add(w[2] + q.x - i.bx, w[3] + q.y - i.by); } else if (z > LARGE && z < Infinity && !q.many) { for (const p of corners(box(i, seen))) add(...placed(q, i, p)); } else { add(q.x - z, q.y - z); add(q.x + z, q.y + z); } }
       return b.box = o;
     };
-    const LIMIT = .1, WORST = 1, LARGE = 150, AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
+    const LIMIT = .04, WORST = 1, LARGE = 150, AWAY = 10000, corners = o => [[o[0], o[1]], [o[2], o[1]], [o[0], o[3]], [o[2], o[3]]];
     /** Where a point of block b is when the block is placed as in q. */
     const placed = (q, b, [x, y]) => { const c = Math.cos(q.a || 0), s = Math.sin(q.a || 0), X = (x - b.bx) * (q.sx ?? 1), Y = (y - b.by) * (q.sy ?? 1); return [q.x + (q.m ? -1 : 1) * (X * c - Y * s), q.y + X * s + Y * c]; };
     /** Points all along the outside of a placed block, and of the last row and column of an array. */
@@ -439,9 +439,9 @@ globalThis.D23Dxf = (() => {
         flush(r);
       });
       if (!first) throw fail('This drawing has no coordinates to convert. Nothing was converted.');
-      if (wide.size && !may('wide')) {
+      if (wide.size) {                                         // never converted: there is no choice to accept it
         const kinds = [...wide.values()].sort((a, b) => b.off - a.off).map(z => ({ name: z.name, layer: z.layer, n: z.n, mm: Math.ceil(z.off * 1000) })), n = kinds.reduce((s, z) => s + z.n, 0);
-        throw Object.assign(fail(`The outer edges of ${many(n, 'large block', 'large blocks')} would be more than ${LIMIT * 100} cm off: ${kinds.slice(0, 4).map(z => `"${z.name}" about ${z.mm} mm`).join(', ')}${kinds.length > 4 ? ` and ${kinds.length - 4} more` : ''}. In your CAD software, explode ${n === 1 ? 'it' : 'them'}, save and try again. Nothing was converted.`), { leave: { id: 'wide', count: n, limit: LIMIT * 100 + ' cm', kinds } });
+        throw fail(`The outer edges of ${many(n, 'large block', 'large blocks')} would be more than ${LIMIT * 1000} mm off, which is not allowed: ${kinds.slice(0, 4).map(z => `"${z.name}" about ${z.mm} mm`).join(', ')}${kinds.length > 4 ? ` and ${kinds.length - 4} more` : ''}. In your CAD software, explode ${n === 1 ? 'it' : 'them'}, save and try again. Nothing was converted.`);
       }
       if (tilted) warn.push(`${many(tilted, 'layout window or saved view looks', 'layout windows or saved views look')} at the drawing from the side and still ${tilted === 1 ? 'looks' : 'look'} at the old place. Set ${tilted === 1 ? 'it' : 'them'} again in your CAD software.`);
       if (head) {
@@ -449,7 +449,7 @@ globalThis.D23Dxf = (() => {
         r.c.forEach((k, i) => { if (k === 9) v = low(u.subarray(r.s[i], r.e[i])).trim(); else if ((k === 10 || k === 20) && /^\$(EXT|LIM)(MIN|MAX)$/.test(v)) { const old = num(r, i), n = all[(v.endsWith('MAX') ? 2 : 0) + (k === 20 ? 1 : 0)]; if (v.startsWith('$EXT') || Math.abs(old) >= FAR) set(r, i, n.toFixed(6)); } });
         flush(r); room(tail.length); out.set(tail, len); len += tail.length;
       }
-      if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be about ${Math.ceil(stiffest * 1000)} mm off${wide.size ? `, which is over the ${LIMIT * 100} cm limit and was accepted by you: ${[...new Set([...wide.values()].map(z => `"${z.name}"`))].slice(0, 4).join(', ')}` : ''}. For exact edges, explode in your CAD software first.`);
+      if (stiff) warn.push(`${many(stiff, 'large block was', 'large blocks were')} moved and turned as one piece, so outer edges can be about ${Math.ceil(stiffest * 1000)} mm off, within the ${LIMIT * 1000} mm limit. For exact edges, explode in your CAD software first.`);
       if (turned) notes.push(`${many(turned, 'copy of a block', 'copies of blocks')} with a far-away insertion point ${turned === 1 ? 'was' : 'were'} moved and turned as one piece, around the place where the shape is. The insertion point is still far away.`);
       if (placedNow) notes.push(`${many(placedNow, 'large block', 'large blocks')}, such as a building plan, ${placedNow === 1 ? 'was' : 'were'} moved and turned as one piece, around the middle of the shape.`);
       if (labels) warn.push(`${many(labels, 'text item contains', 'text items contain')} numbers that look like coordinates or areas. The words in a drawing are not changed, so correct this yourself.`);

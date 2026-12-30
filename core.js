@@ -246,10 +246,10 @@ globalThis.D23 = (() => {
   function must(e, nn, name) {
     const p = convert(e, nn);
     if (!p) throw fail(`${name} (${e}, ${nn}) is ${outside(SRC)}. ${whyOutside(e, nn)} Nothing was converted.`);
-    p.old = [e, nn]; return p;                               // kept for the report of shifts and areas
+    p.old = [e, nn]; return p;                               // kept for the report of areas
   }
 
-  // ---- report: how far positions and areas changed -------------------------
+  // ---- report: how areas changed -------------------------------------------
   /** Area inside a closed line, positive when it runs anticlockwise. bulge: how much each side curves (DXF code 42), if it does. */
   function ringArea(q, bulge) {
     let s = 0; const o = q[0], n = q.length;
@@ -261,17 +261,9 @@ globalThis.D23 = (() => {
   }
   /** Can an area in system s be compared in square metres? */
   const metres = s => !s.deg && s.datum !== 'other';
-  /** The shift on the ground at one point: from where its old latitude and longitude would be on the new grid, to its new place. Null when the shift grid was not used. */
-  function shiftAt(old, q, s) { if (!s.grid || !s.inv) return null; const a = BNG.forward(...s.inv(...old)), e = q[0] - a[0], n = q[1] - a[1]; return { e, n, d: Math.hypot(e, n) }; }
-  /** What changed in one result of a conversion.
-      moved: 'grid' (shift grid used), 'none' (no datum shift is applied) or 'unknown' (the route goes through the map engine). */
+  /** The areas of one result, before and after, added up. Null when the original has none in square metres. */
   function changes(r) {
-    const pts = [], add = p => { if (p.old) pts.push(p); }; r.dots.forEach(add); r.draw.forEach(l => l.forEach(add)); r.spots?.forEach(add);
-    const s = r.from, step = Math.max(1, Math.ceil(pts.length / 20000)), out = { moved: s.datum === 'other' ? 'unknown' : s.grid ? 'grid' : 'none', grid: s.deg ? null : [r.first[2][0] - r.first[1][0], r.first[2][1] - r.first[1][1]], first: shiftAt(r.first[1], r.first[2], s), points: 0, every: step === 1, min: Infinity, max: 0, mean: 0 };
-    for (let i = 0; i < pts.length; i += step) { const v = shiftAt(pts[i].old, pts[i], pts[i].src || s); if (!v) continue; out.points++; out.min = Math.min(out.min, v.d); out.max = Math.max(out.max, v.d); out.mean += v.d; }
-    if (out.points) out.mean /= out.points;
-    const both = r.areas.filter(a => a[1] !== null); out.area = both.length ? { n: both.length, before: both.reduce((t, a) => t + a[1], 0), after: both.reduce((t, a) => t + a[2], 0) } : null;
-    return out;
+        const both = r.areas.filter(a => a[1] !== null); return both.length ? { n: both.length, before: both.reduce((t, a) => t + a[1], 0), after: both.reduce((t, a) => t + a[2], 0) } : null;
   }
 
   const PRJ = 'PROJCS["DrukRef23_BNG2023",GEOGCS["GCS_DrukRef23",DATUM["D_National_Reference_Frame_of_Bhutan_2023",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",200000.0],PARAMETER["Central_Meridian",90.0],PARAMETER["Standard_Parallel_1",27.65],PARAMETER["Standard_Parallel_2",26.9],PARAMETER["Latitude_Of_Origin",27.5],UNIT["Meter",1.0],AUTHORITY["EPSG",11341]]';

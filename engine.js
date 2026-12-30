@@ -4,7 +4,7 @@
 globalThis.D23Engine = async ({ CModule, wasm, data, gsb }) => {
   let log = [];
   const M = { wasmBinary: wasm, getPreloadedPackage: () => data, locateFile: f => f, print: t => log.push(t), printErr: t => log.push(t),
-    preRun: [({ ENV }) => Object.assign(ENV, { PROJ_LIB: '/usr/share/proj', PROJ_DATA: '/usr/share/proj', GDAL_DATA: '/usr/share/gdal', GDAL_NUM_THREADS: '0', CPL_LOG_ERRORS: 'ON', PROJ_NETWORK: 'OFF' })] };
+    preRun: [({ ENV }) => Object.assign(ENV, { PROJ_LIB: '/usr/share/proj', PROJ_DATA: '/usr/share/proj', GDAL_DATA: '/usr/share/gdal', GDAL_NUM_THREADS: '0', OGR2OGR_USE_ARROW_API: 'NO', CPL_LOG_ERRORS: 'ON', PROJ_NETWORK: 'OFF' })] };
   await CModule(M);
   const FS = M.FS, call = (n, ret, ...a) => M.ccall(n, ret, a.map(x => typeof x === 'string' ? 'string' : 'number'), a);
   call('GDALAllRegister', null);
