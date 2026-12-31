@@ -261,9 +261,15 @@ globalThis.D23 = (() => {
   }
   /** Can an area in system s be compared in square metres? */
   const metres = s => !s.deg && s.datum !== 'other';
+  /** LISCAD files store the area of each parcel. One that would change by more than the limit keeps its original area there (asked for by the owner of this converter).
+      Only for DrukRef03: other systems, such as UTM, have another scale, and their old areas would be wrong here. */
+  const holds = (src, a, b) => src.datum === 'dr03' && !!over(a, b);
+  const holdWarn = n => `${n === 1 ? '1 parcel' : n + ' parcels'} would change in area by more than ${OVER * 100}%. The original area was kept in the file for ${n === 1 ? 'it' : 'these'}, so it is not exactly the area inside the new coordinates. LISCAD gives the new area if you calculate it again.`;
+  /** The area that the converted file holds for one line of the report. */
+  const inFile = (r, a) => r.held && over(a[1], a[2]) ? a[1] : a[2];
   /** The areas of one result, before and after, added up. Null when the original has none in square metres. */
   function changes(r) {
-        const both = r.areas.filter(a => a[1] !== null); return both.length ? { n: both.length, before: both.reduce((t, a) => t + a[1], 0), after: both.reduce((t, a) => t + a[2], 0) } : null;
+        const both = r.areas.filter(a => a[1] !== null); return both.length ? { n: both.length, before: both.reduce((t, a) => t + a[1], 0), after: both.reduce((t, a) => t + inFile(r, a), 0) } : null;
   }
 
   /** Areas that change by more than this part of their original size are highlighted: 0.05%. */
@@ -356,7 +362,7 @@ globalThis.D23 = (() => {
       });
     });
 
-    let nPoly = 0, exactPoly = 0, scaledPoly = 0;
+    let held = 0, nPoly = 0, exactPoly = 0, scaledPoly = 0;
     const areas = [];
     t = t.replace(/<Polygon\s[^>]*>/g, tag => {
       nPoly++;
@@ -374,7 +380,7 @@ globalThis.D23 = (() => {
         const calc = ok && ids.length > 2 ? shoelace(ids.map(i => old.get(i))) : NaN, same = Math.abs(calc - a0) <= Math.max(0.005, a0 * 1e-5);
         const at = ids.length ? old.get(ids[0]) : c, k = at && areaScale(...at), a1 = same ? shoelace(ids.map(i => now.get(i))) : k ? a0 * k : null;
         if (a1 === null) warn.push(`Parcel ${name}: the area could not be updated.`);
-        else { same ? exactPoly++ : scaledPoly++; areas.push(sized(name, a0, a1, () => ok ? [ids.map(i => now.get(i))] : [])); tag = setAttr(tag, 'area', a1.toFixed(6)); }
+        else { same ? exactPoly++ : scaledPoly++; areas.push(sized(name, a0, a1, () => ok ? [ids.map(i => now.get(i))] : [])); if (holds(src, a0, a1)) held++; else tag = setAttr(tag, 'area', a1.toFixed(6)); }
       }
       if (c) { const q = convert(c[0], c[1]); if (q) tag = setAttr(tag, 'coords', fix(q)); else warn.push(`Parcel ${name}: its label position (${c[0]}, ${c[1]}) is outside the grid and was left as it was.`); }
       return tag;
@@ -394,13 +400,14 @@ globalThis.D23 = (() => {
     if (undef) notes.push(`${undef} points had an undefined height. Their height was left blank, not set to 0.`);
     if (blank) notes.push(`${blank} points have no height. They stay blank.`);
     if (zero) warn.push(`${zero} points already had a height of exactly 0 in the original. Do not use them for levels or contours.`);
+    if (held) warn.push(holdWarn(held));
     if (scaledPoly) warn.push(`${scaledPoly} parcel areas do not match their straight outlines, so they were adjusted by the grid scale instead of recalculated.`);
     if (scaledLines) warn.push(`${scaledLines} line lengths do not match straight lines between their points, so they were adjusted by the grid scale.`);
     if (odd.size) warn.push(`Contains line types other than straight lines (${[...odd].join(', ')}). Check their shape in LISCAD.`);
     t = t.replace(/^\uFEFF?(<\?xml[^>]*?encoding\s*=\s*["'])([^"']+)/i, (_, a) => a + 'utf-8');
     const first = [...old.keys()][0];
     warn.push(...about(src, old.get(first)).warn);
-    return { from: src, data: new TextEncoder().encode(t), notes, warn, draw, dots: [...now.values()], areas, first: [firstName, old.get(first), now.get(first)],
+    return { from: src, data: new TextEncoder().encode(t), notes, warn, draw, dots: [...now.values()], areas, held, first: [firstName, old.get(first), now.get(first)],
       counts: [['Points', old.size], ['Lines', nLines], ['Parcels', nPoly]].filter(c => c[1]) };
   }
 
@@ -587,5 +594,5 @@ globalThis.D23 = (() => {
     return new Uint8Array(await new Blob([...parts, ...dir, b]).arrayBuffer());
   }
 
-  return { loadGrid, gsb, convert, where, areaScale, ringArea, metres, changes, OVER, over, sized, whyOutside, outside, LIST, source, fits, detect, placeAt, loadPlaces, settle, using, must, describe, pick, about, deg, DR03, convertXml, convertShapefile, convertCsv, unzip, zip, PRJ };
+  return { loadGrid, gsb, convert, where, areaScale, ringArea, metres, changes, OVER, over, sized, holds, holdWarn, inFile, whyOutside, outside, LIST, source, fits, detect, placeAt, loadPlaces, settle, using, must, describe, pick, about, deg, DR03, convertXml, convertShapefile, convertCsv, unzip, zip, PRJ };
 })();

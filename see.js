@@ -160,7 +160,7 @@ globalThis.D23See = (() => {
     // write
     for (const [o, [, q]] of now) put(P, o + 16, q);
     for (const { c, at, o } of chain.values()) { at.forEach((p, i) => put(X, p, c[i])); S.setFloat64(o, long(c), true); putBox(S, o + 28, boxOf(c)); }
-    for (const r of rings) { put(Y, r.o, r.q); Y.setFloat64(r.o + 16, r.a, true); putBox(Y, r.o + 28, r.box); }
+    let held = 0; for (const r of rings) { put(Y, r.o, r.q); if (D23.holds(src, r.show[1], r.a)) held++; else Y.setFloat64(r.o + 16, r.a, true); putBox(Y, r.o + 28, r.box); }
     for (const f of placed) put(...f);
     for (const f of faces) putBox(...f);
     const all = boxOf(dots); putBox(H, 684, all);
@@ -173,10 +173,11 @@ globalThis.D23See = (() => {
     if (surfaces) notes.push(`${surfaces} terrain model${surfaces > 1 ? 's were' : ' was'} kept and moved with the points.`);
     if (empty) warn.push(`${empty} lines in the original have no points. They were left as they were.`);
     if (zero) warn.push(`${zero} points already had a height of exactly 0 in the original. Do not use them for levels or contours.`);
+    if (held) warn.push(D23.holdWarn(held));
     if (scaled) warn.push(`${scaled} parcel areas do not match their straight outlines, so they were adjusted by the grid scale instead of recalculated.`);
     warn.push('Open the converted file in LISCAD and check it before you save over or delete the original.');
     warn.push(...D23.about(src, head[1]).warn);
-    return { from: src, data: out, notes, warn, draw, dots, areas: rings.map(r => D23.sized(...r.show, r.a, () => [r.ring])), first: head, counts: [['Points', live.length], ['Lines', lines.length], ['Parcels', parcels.length]].filter(c => c[1]) };
+    return { from: src, data: out, notes, warn, draw, dots, held, areas: rings.map(r => D23.sized(...r.show, r.a, () => [r.ring])), first: head, counts: [['Points', live.length], ['Lines', lines.length], ['Parcels', parcels.length]].filter(c => c[1]) };
   }
   return { isSee, convert, open, pairs, system };
 })();
