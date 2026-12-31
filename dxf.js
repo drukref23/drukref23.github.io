@@ -392,7 +392,7 @@ globalThis.D23Dxf = (() => {
         /** Keeps the area of a closed polyline, before and after. bulge: its curved sides. */
         area(closed, bulge, r) {
           let q = path; const n = q.length; if (n < 2 || bulge.length !== n) return; if (!closed) { if (n < 3 || Math.hypot(q[0].old[0] - q[n - 1].old[0], q[0].old[1] - q[n - 1].old[1]) > .001 * (src.deg ? 1e-5 : 1)) return; q = q.slice(0, -1); }
-          const a = Math.abs(D23.ringArea(q, bulge)); if (a > .0005) areas.push([`${areas.length + 1}, layer "${layer(r)}"`, D23.metres(src) ? Math.abs(D23.ringArea(q.map(p => p.old), bulge)) : null, a]);
+          const a = Math.abs(D23.ringArea(q, bulge)); if (a > .0005) areas.push(D23.sized(`${areas.length + 1}, layer "${layer(r)}"`, D23.metres(src) ? Math.abs(D23.ringArea(q.map(p => p.old), bulge)) : null, a, () => [q]));
         },
         line(closed) { path = []; if (closed && line.length) line.push(line[0]); if (line.length > 1) draw.push(line); else dots.push(...line); line = []; }, dot() { path = []; dots.push(...line); line = []; }, skip() { path = []; line = []; }, odd: nothing, text: nothing, dimension: nothing,
         insert(r, find, get, m) {

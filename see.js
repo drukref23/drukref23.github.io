@@ -138,7 +138,7 @@ globalThis.D23See = (() => {
       const exact = Math.abs(shape(ring('a')) - a0) <= Math.max(.005, a0 * 1e-5), k = exact ? 1 : D23.areaScale(...l[0].a[0]), q = D23.convert(...p);
       if (!q || !k) throw fail(`The label of parcel ${label || n} (${p.join(', ')}) is outside the area that can be converted.${XML}`);
       if (!exact) scaled++;
-      rings.push({ o, q, a: exact ? shape(ring('c')) : a0 * k, box: wide('c'), show: [label || `Parcel ${n}`, a0] });
+      rings.push({ o, q, a: exact ? shape(ring('c')) : a0 * k, box: wide('c'), ring: ring('c'), show: [label || `Parcel ${n}`, a0] });
     }
 
     const texts = []; if (get('Txt')?.length) { const T = V('Txt'); let o = 0; while (o + 72 <= T.byteLength) { const n = T.getInt16(o + 50, true); if (n < 0) throw fail(DAMAGED); texts.push([T, o, xy(T, o)]); o += 72 + n; } if (o !== T.byteLength) throw fail(DAMAGED); done.add('Txt'); }
@@ -176,7 +176,7 @@ globalThis.D23See = (() => {
     if (scaled) warn.push(`${scaled} parcel areas do not match their straight outlines, so they were adjusted by the grid scale instead of recalculated.`);
     warn.push('Open the converted file in LISCAD and check it before you save over or delete the original.');
     warn.push(...D23.about(src, head[1]).warn);
-    return { from: src, data: out, notes, warn, draw, dots, areas: rings.map(r => [...r.show, r.a]), first: head, counts: [['Points', live.length], ['Lines', lines.length], ['Parcels', parcels.length]].filter(c => c[1]) };
+    return { from: src, data: out, notes, warn, draw, dots, areas: rings.map(r => D23.sized(...r.show, r.a, () => [r.ring])), first: head, counts: [['Points', live.length], ['Lines', lines.length], ['Parcels', parcels.length]].filter(c => c[1]) };
   }
   return { isSee, convert, open, pairs, system };
 })();

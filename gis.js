@@ -111,7 +111,7 @@ globalThis.D23Gis = gdal => {
         if (la.length !== lb.length) throw fail(`Layer ${l.name} did not pass the check after conversion. Nothing was converted.`);
         if (flat(l)) {                                       // each record: its outlines less its holes
           const size = g => g.type === 'GeometryCollection' ? g.geometries.reduce((t, x) => t + size(x), 0) : (g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []).reduce((t, p) => t + p.reduce((u, ring, i) => ring.length ? u + (i ? -1 : 1) * Math.abs(D23.ringArea(ring)) : u, 0), 0);
-          b.forEach((g, i) => areas.push([`${l.name}, record ${i + 1}`, D23.metres(l.src) ? size(a[i]) : null, size(g)]));
+          b.forEach((g, i) => areas.push(D23.sized(`${l.name}, record ${i + 1}`, D23.metres(l.src) ? size(a[i]) : null, size(g), () => lines(g, []))));
         }
         const bad = () => fail(`Layer ${l.name} did not pass the check after conversion. Nothing was converted.`), Q = [], V = [];
         lb.forEach((p, i) => {                               // curves are drawn as short lines, so only their ends can be compared

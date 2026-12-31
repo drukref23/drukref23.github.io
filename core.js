@@ -266,6 +266,13 @@ globalThis.D23 = (() => {
         const both = r.areas.filter(a => a[1] !== null); return both.length ? { n: both.length, before: both.reduce((t, a) => t + a[1], 0), after: both.reduce((t, a) => t + a[2], 0) } : null;
   }
 
+  /** Areas that change by more than this part of their original size are highlighted: 0.05%. */
+  const OVER = .0005;
+  /** 1 when area b is larger than a by more than the limit, -1 when smaller, 0 when within it or when there is no original area. */
+  const over = (a, b) => a > 0 && Math.abs(b / a - 1) > OVER ? Math.sign(b - a) : 0;
+  /** One line of the report: name, area before, area after and, only when it is highlighted, its outlines. */
+  const sized = (name, a, b, rings) => over(a, b) ? [name, a, b, rings()] : [name, a, b];
+
   const PRJ = 'PROJCS["DrukRef23_BNG2023",GEOGCS["GCS_DrukRef23",DATUM["D_National_Reference_Frame_of_Bhutan_2023",SPHEROID["GRS_1980",6378137.0,298.257222101]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Lambert_Conformal_Conic"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",200000.0],PARAMETER["Central_Meridian",90.0],PARAMETER["Standard_Parallel_1",27.65],PARAMETER["Standard_Parallel_2",26.9],PARAMETER["Latitude_Of_Origin",27.5],UNIT["Meter",1.0],AUTHORITY["EPSG",11341]]';
 
   // ---- LISCAD / e-Sakor XML ----------------------------------------------
@@ -367,7 +374,7 @@ globalThis.D23 = (() => {
         const calc = ok && ids.length > 2 ? shoelace(ids.map(i => old.get(i))) : NaN, same = Math.abs(calc - a0) <= Math.max(0.005, a0 * 1e-5);
         const at = ids.length ? old.get(ids[0]) : c, k = at && areaScale(...at), a1 = same ? shoelace(ids.map(i => now.get(i))) : k ? a0 * k : null;
         if (a1 === null) warn.push(`Parcel ${name}: the area could not be updated.`);
-        else { same ? exactPoly++ : scaledPoly++; areas.push([name, a0, a1]); tag = setAttr(tag, 'area', a1.toFixed(6)); }
+        else { same ? exactPoly++ : scaledPoly++; areas.push(sized(name, a0, a1, () => ok ? [ids.map(i => now.get(i))] : [])); tag = setAttr(tag, 'area', a1.toFixed(6)); }
       }
       if (c) { const q = convert(c[0], c[1]); if (q) tag = setAttr(tag, 'coords', fix(q)); else warn.push(`Parcel ${name}: its label position (${c[0]}, ${c[1]}) is outside the grid and was left as it was.`); }
       return tag;
@@ -424,7 +431,7 @@ globalThis.D23 = (() => {
         if (multi) for (const p of q) dots.push(p);
         else {
           const parts = Array.from({ length: np }, (_, i) => q.slice(v.getInt32(s + 44 + i * 4, true), i + 1 < np ? v.getInt32(s + 48 + i * 4, true) : n)); draw.push(...parts);
-          if (base === 5) { const sum = f => Math.abs(parts.reduce((t, l) => l.length ? t + ringArea(l.map(f)) : t, 0)); areas.push([`Record ${rec}`, metres(SRC) ? sum(p => p.old) : null, sum(p => p)]); }      // holes run the other way round, so they are taken off
+          if (base === 5) { const sum = f => Math.abs(parts.reduce((t, l) => l.length ? t + ringArea(l.map(f)) : t, 0)); areas.push(sized(`Record ${rec}`, metres(SRC) ? sum(p => p.old) : null, sum(p => p), () => parts)); }      // holes run the other way round, so they are taken off
         }
       } else throw fail(`Shape type ${type} is not supported. Nothing was converted.`);
       pos = s + len;
@@ -580,5 +587,5 @@ globalThis.D23 = (() => {
     return new Uint8Array(await new Blob([...parts, ...dir, b]).arrayBuffer());
   }
 
-  return { loadGrid, gsb, convert, where, areaScale, ringArea, metres, changes, whyOutside, outside, LIST, source, fits, detect, placeAt, loadPlaces, settle, using, must, describe, pick, about, deg, DR03, convertXml, convertShapefile, convertCsv, unzip, zip, PRJ };
+  return { loadGrid, gsb, convert, where, areaScale, ringArea, metres, changes, OVER, over, sized, whyOutside, outside, LIST, source, fits, detect, placeAt, loadPlaces, settle, using, must, describe, pick, about, deg, DR03, convertXml, convertShapefile, convertCsv, unzip, zip, PRJ };
 })();

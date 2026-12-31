@@ -45,6 +45,7 @@ main{padding:24px max(4vw,16px) 56px;max-width:1320px;margin:0 auto}
 .drop b{display:block;font-size:18px}
 .drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .small{font-size:14px;color:var(--mute)}
+.up>td{background:rgba(40,116,184,.24)}.down>td{background:rgba(217,98,43,.26)}.up>td:first-child,.down>td:first-child{padding-left:8px}.key{display:inline-block;width:13px;height:13px;margin:0 6px 0 0;vertical-align:-2px;border-radius:3px}.key.b{background:#2874b8}.key.o{background:#d9622b}
 ul{margin:0;padding-inline-start:20px}li{margin:4px 0}
 .bad{color:var(--red)}.good{color:var(--ok)}
 #work:not([hidden]){display:grid;justify-items:center;gap:14px;padding:48px 16px;text-align:center}#workt{overflow-wrap:anywhere}#results.working>:not(#work){display:none!important}#results.working{background:radial-gradient(circle at 50% 38%,#f1faf6,#cfe6dd 55%,#a3cabd);border-color:#94bdaf}#results.working :is(#workh,#workt){color:#1c2230}
@@ -154,7 +155,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
         <li>Dzongkhag grids look alike in numbers. A wrong choice moves the data by kilometres, so check the location shown.</li></ul></div>
       <div><h2>What changes in a file</h2><ul>
         <li>All coordinates. In a CSV with latitude and longitude, those two columns become northing and easting.</li>
-        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li><li>Each result shows the area of parcels, polygons and closed polylines before and after.</li>
+        <li>In LISCAD files: line lengths, parcel areas and label positions, and running distances in XML.</li><li>Each result shows the area of parcels, polygons and closed polylines before and after. Those that change by more than ±0.05% are highlighted: orange is smaller, blue is larger.</li>
         <li>Heights, codes, groups and attribute records stay as they were. Missing heights stay blank.</li>
         <li>In a GeoDatabase or GeoPackage, layers already in DrukRef23 are copied unchanged and listed for you to check.</li></ul></div>
       <div><h2>GeoDatabase, GeoPackage and raster</h2><ul>
@@ -545,19 +546,22 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
   const sign = (v, d = 3) => (Number(Math.abs(v).toFixed(d)) === 0 ? '' : v < 0 ? '\u2212' : '+') + num(Math.abs(v), d), pct = (a, b) => a ? sign((b - a) / a * 100, 4) + '%' : '';
   const FT = 1 / .3048 ** 2, ft = v => num(v * FT, 2), ftChange = (a, b) => sign((b - a) * FT, 2);      // areas are shown in square feet (international foot)
   function changed(d) {
-    const c = d.change ??= { area: D23.changes(d) }, area = []; let why = '';
+    const c = d.change ??= { area: D23.changes(d), over: d.areas.filter(a => D23.over(a[1], a[2])).sort((a, b) => Math.abs(b[2] / b[1] - 1) - Math.abs(a[2] / a[1] - 1)) }, area = []; let why = '';
     if (c.area) { const a = c.area; area.push([a.n === 1 ? d.areas.find(x => x[1] !== null)[0] : `Total of ${a.n.toLocaleString('en-US')}`, ft(a.before), ft(a.after), ftChange(a.before, a.after), pct(a.before, a.after)]); why = 'The land has not grown or shrunk. The two map grids have a slightly different scale.'; if (a.n > 1) why += ' The total counts every shape, also where they overlap.'; }
     else if (d.areas.length) why = d.from.deg ? 'The original is in degrees, so it has no area to compare with.' : 'The original may not be in metres, so the areas cannot be compared.';
     else if (!d.image) why = d.shape || d.counts.some(x => x[0] === 'Parcels') ? 'There are no closed shapes with an area to compare.' : 'This file has no parcels or closed shapes, so there is no area to compare.';
     if (d.some) why += ' Only the first 20,000 records of each layer are counted.'; if (d.curved) why += ' Layers with true curves are not counted.'; if (d.shape === 'Closed polyline' && d.areas.length) why += ' Only closed polylines are counted, not circles, hatches or shapes inside block symbols.';
-    return { area, why };
+    return { area, why, over: c.over, n: c.area?.n || 0 };
   }
   const SAME = 'The points stay the same on the ground. Only their coordinates change.';
+  const LIM = '±' + D23.OVER * 100 + '%', OVERMAX = 500;
+  /** How many areas change by more than the limit, in words. */
+  const overText = (d, over, n) => { const k = (d.shape || 'Parcel').toLowerCase(), up = over.filter(a => a[2] > a[1]).length, f = v => v.toLocaleString('en-US'); return { up, down: over.length - up, text: over.length ? `${f(over.length)} of ${f(n)} ${n === 1 ? k : k + 's'} ${over.length === 1 ? 'changes' : 'change'} by more than ${LIM} of the original area.` : `No ${k} changes by more than ${LIM} of its original area.` }; };
   const changeHtml = d => {
-    const { area, why } = changed(d), kind = d.shape || 'Parcel', row = r => `<tr>${r.map((x, i) => `<td${i ? '' : ' class="name"'}>${esc(x)}</td>`).join('')}</tr>`;
-    return `${area.length || why ? `<div class="change"><h4>Area change</h4>${area.length ? `<div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (sq.ft)</th><th>After (sq.ft)</th><th>Change (sq.ft)</th><th>Change</th></tr></thead><tbody>${area.map(row).join('')}</tbody></table></div>` : ''}<p class="small">${esc(why)}</p>${d.areas.length > 1 || d.areas.length && !area.length ? `<details><summary>Each ${kind.toLowerCase()} (${d.areas.length.toLocaleString('en-US')})</summary><div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (sq.ft)</th><th>After (sq.ft)</th><th>Change (sq.ft)</th><th>Change</th></tr></thead><tbody>${d.areas.slice(0, 500).map(a => row(a[1] === null ? [a[0], '', ft(a[2]), '', ''] : [a[0], ft(a[1]), ft(a[2]), ftChange(a[1], a[2]), pct(a[1], a[2])])).join('')}</tbody></table></div>${d.areas.length > 500 ? '<p class="small">The first 500 are shown.</p>' : ''}</details>` : ''}</div>` : ''}`;
+    const { area, why, over, n } = changed(d), kind = d.shape || 'Parcel', o = overText(d, over, n), hue = a => ['down', '', 'up'][D23.over(a[1], a[2]) + 1], each = a => row(a[1] === null ? [a[0], '', ft(a[2]), '', ''] : [a[0], ft(a[1]), ft(a[2]), ftChange(a[1], a[2]), pct(a[1], a[2])], hue(a)), row = (r, c) => `<tr${c ? ` class="${c}"` : ''}>${r.map((x, i) => `<td${i ? '' : ' class="name"'}>${esc(x)}</td>`).join('')}</tr>`;
+    return `${area.length || why ? `<div class="change"><h4>Area change</h4>${area.length ? `<div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (sq.ft)</th><th>After (sq.ft)</th><th>Change (sq.ft)</th><th>Change</th></tr></thead><tbody>${area.map(r => row(r, n === 1 && over.length ? hue(over[0]) : '')).join('')}</tbody></table></div><p><b>${esc(o.text)}</b>${over.length ? ` <span class="key o"></span>Smaller: ${o.down.toLocaleString('en-US')} &nbsp; <span class="key b"></span>Larger: ${o.up.toLocaleString('en-US')}` : ''}</p>` : ''}${over.length && over.length < n && over.some(a => a[3]?.length) ? `<canvas class="plot" data-over data-i="${S.done.indexOf(d)}" role="img" aria-label="Close-up of the areas over the limit"></canvas><p class="small">Close-up of the highlighted areas. Those too small to see are shown as a dot. Their areas are in the list below.</p>` : ''}${over.length && n > 1 ? `<details${over.length <= 10 ? ' open' : ''}><summary>Over ${LIM} (${over.length.toLocaleString('en-US')}), largest first</summary><div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (sq.ft)</th><th>After (sq.ft)</th><th>Change (sq.ft)</th><th>Change</th></tr></thead><tbody>${over.slice(0, OVERMAX).map(each).join('')}</tbody></table></div>${over.length > OVERMAX ? '<p class="small">The first 500 are shown.</p>' : ''}</details>` : ''}<p class="small">${esc(why)}</p>${d.areas.length > 1 || d.areas.length && !area.length ? `<details><summary>Each ${kind.toLowerCase()} (${d.areas.length.toLocaleString('en-US')})</summary><div class="scroll"><table><thead><tr><th>${kind}</th><th>Before (sq.ft)</th><th>After (sq.ft)</th><th>Change (sq.ft)</th><th>Change</th></tr></thead><tbody>${d.areas.slice(0, 500).map(each).join('')}</tbody></table></div>${d.areas.length > 500 ? '<p class="small">The first 500 are shown.</p>' : ''}</details>` : ''}</div>` : ''}`;
   };
-  const changeText = d => { const { area, why } = changed(d); return [...area.map(r => `Area, ${r[0]}: ${r[1]} sq.ft before, ${r[2]} sq.ft after, change ${r[3]} sq.ft (${r[4]})`), why].filter(Boolean).map(t => 'Change: ' + t.replace(/\u2212/g, '-')); };
+  const changeText = d => { const { area, why, over, n } = changed(d), say = r => `${r[0]}: ${r[1]} sq.ft before, ${r[2]} sq.ft after, change ${r[3]} sq.ft (${r[4]})`; return [...area.map(r => 'Area, ' + say(r)), area.length ? overText(d, over, n).text : '', ...(n > 1 ? over.slice(0, OVERMAX).map(a => `Over ${LIM}, ` + say([a[0], ft(a[1]), ft(a[2]), ftChange(a[1], a[2]), pct(a[1], a[2])])) : []), over.length > OVERMAX ? 'Only the first 500 over the limit are listed.' : '', why].filter(Boolean).map(t => 'Change: ' + t.replace(/\u2212/g, '-')); };
 
   function render() {
     const { done, answers } = S;
@@ -586,12 +590,23 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
       c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r);
       let a = Infinity, b = Infinity, e = -Infinity, f = -Infinity;
       const see = p => { a = Math.min(a, p[0]); e = Math.max(e, p[0]); b = Math.min(b, p[1]); f = Math.max(f, p[1]); };
-      d.draw.forEach(l => l.forEach(see)); d.dots.forEach(see);
+      const over = changed(d).over.filter(o => o[3]?.length), near = 'over' in c.dataset;      // near: a closer picture of only the areas over the limit
+      if (near) over.forEach(o => o[3].forEach(l => l.forEach(see))); else { d.draw.forEach(l => l.forEach(see)); d.dots.forEach(see); }
       const pad = 28, s = Math.min((w - 2 * pad) / Math.max(e - a, 1), (h - 2 * pad - 14) / Math.max(f - b, 1)), X = p => w / 2 + (p[0] - (a + e) / 2) * s, Y = p => h / 2 - 7 - (p[1] - (b + f) / 2) * s;
-      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2f2d3b'; g.lineWidth = d.draw.length > 3000 ? .4 : 1.1; g.beginPath();
+      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#2f2d3b'; g.lineWidth = d.draw.length > 3000 ? .4 : 1.1; g.beginPath();
       d.draw.forEach(l => l.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p)))); g.stroke();
       g.fillStyle = '#c98a00'; const step = Math.ceil(d.dots.length / 30000), z = d.dots.length > 2000 ? 1 : d.dots.length > 300 ? 1.6 : 2.4;
-      for (let i = 0; i < d.dots.length; i += step) { g.beginPath(); g.arc(X(d.dots[i]), Y(d.dots[i]), z, 0, 7); g.fill(); }
+      if (!near) for (let i = 0; i < d.dots.length; i += step) { g.beginPath(); g.arc(X(d.dots[i]), Y(d.dots[i]), z, 0, 7); g.fill(); }
+      const names = [];
+      for (const [name, u, v, rings] of over) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; g.beginPath();
+        rings.forEach(l => { l.forEach((p, i) => { const x = X(p), y = Y(p); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); });
+        g.fillStyle = g.strokeStyle = v > u ? '#2874b8' : '#d9622b'; g.globalAlpha = .6; g.fill('evenodd'); g.globalAlpha = 1; g.lineWidth = 1.5; g.stroke();
+        const x = (x0 + x1) / 2, y = (y0 + y1) / 2; if (Math.max(x1 - x0, y1 - y0) < 8) { g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); }      // too small to see: a dot
+        if (near && names.length < 60) names.push([name, x, y]);
+      }
+      if (near) { g.font = '12px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = '#2f2d3b'; const put = []; for (const [n, x, y] of names) { const m = g.measureText(n).width / 2 + 3; if (x - m < 0 || x + m > w || put.some(p => Math.abs(p[0] - x) < p[2] + m && Math.abs(p[1] - y) < 15)) continue; put.push([x, y, m]); g.strokeText(n, x, y - 7); g.fillText(n, x, y - 7); } g.textAlign = 'left'; }
       const t = 110 / s, q = 10 ** Math.floor(Math.log10(t)), m = [5, 2, 1].map(k => k * q).find(k => k <= t) || q;
       g.strokeStyle = g.fillStyle = '#2f2d3b'; g.lineWidth = 2; g.beginPath(); g.moveTo(16, h - 14); g.lineTo(16 + m * s, h - 14); g.stroke();
       g.font = '13px system-ui, sans-serif'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 16, h - 20); g.textAlign = 'right'; g.fillText('North is up', w - 14, h - 12); g.textAlign = 'left';
